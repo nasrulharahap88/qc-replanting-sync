@@ -30,7 +30,7 @@ jobs:
       - name: Build Worker
         run: npm run build
       - name: Point Wrangler to migrations
-        run: node --input-type=module -e "import fs from 'node:fs'; const file = 'dist/server/wrangler.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.migrations_dir = '../../drizzle'; fs.writeFileSync(file, JSON.stringify(config, null, 2));"
+        run: node --input-type=module -e "import fs from 'node:fs'; const file = 'dist/server/wrangler.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); for (const database of config.d1_databases ?? []) database.migrations_dir = '../../drizzle'; fs.writeFileSync(file, JSON.stringify(config, null, 2));"
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply qc-replanting-db --remote --config dist/server/wrangler.json
       - name: Deploy Worker
