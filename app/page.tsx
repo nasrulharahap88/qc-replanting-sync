@@ -301,7 +301,7 @@ export default function Home() {
 }
 
 function NavButton({ active, icon, label, onClick }: { active: boolean; icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button onClick={onClick} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] active:scale-95 ${active ? "bg-[#0f6048] text-white shadow-[0_6px_16px_rgb(15_96_72/20%)] ring-1 ring-[#8fc7a0]/50" : "text-[#60786d] hover:bg-[#edf4ef] hover:text-[#17352b]"}`}>{icon}{label}</button>;
+  return <button onClick={onClick} className={`group relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm font-bold transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgb(31_65_49/8%)] active:scale-[0.98] ${active ? "bg-gradient-to-r from-[#0f6048] to-[#197957] text-white shadow-[0_8px_20px_rgb(15_96_72/22%)] ring-1 ring-[#8fc7a0]/50" : "text-[#60786d] hover:bg-white/75 hover:text-[#17352b]"}`}><span className={`transition-transform duration-300 ${active ? "scale-105" : "group-hover:translate-x-0.5 group-hover:rotate-[-3deg]"}`}>{icon}</span><span className="flex-1">{label}</span>{active && <span className="h-1.5 w-1.5 rounded-full bg-[#c8efcf] shadow-[0_0_10px_rgb(200_239_207/90%)] animate-pulse" />}</button>;
 }
 
 function SyncChip({ state, message, pendingCount }: { state: SyncState; message: string; pendingCount: number }) {
