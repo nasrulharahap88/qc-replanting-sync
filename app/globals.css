@@ -56,7 +56,7 @@
 
 * { box-sizing: border-box; }
 body { background: var(--background); color: var(--foreground); font-family: "Avenir Next", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; letter-spacing: -0.008em; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { letter-spacing: -0.028em; text-wrap: balance; }
+h1, h2, h3 { letter-spacing: -0.028em; text-wrap: balance; text-transform: uppercase; }
 button, input, select, textarea { letter-spacing: -0.006em; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
