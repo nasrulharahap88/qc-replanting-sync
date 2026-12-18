@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   calculateScore,
@@ -7,7 +7,7 @@ import {
   type Answer,
   type QcType,
 } from "../../../lib/qc-config";
-import { inspectionAnswers, inspections } from "../../../db/schema";
+import { inspectionAnswers, inspections, staffUsers } from "../../../db/schema";
 
 function routeError(error: unknown) {
   const message = error instanceof Error ? error.message : "Unexpected error";
@@ -19,12 +19,17 @@ function routeError(error: unknown) {
 
 export async function GET() {
   try {
-    const rows = await getDb()
+    const db = getDb();
+    const rows = await db
       .select()
       .from(inspections)
       .orderBy(desc(inspections.inspectionDate), desc(inspections.createdAt))
       .limit(100);
-    return Response.json({ inspections: rows });
+    const answerRows = await db.select().from(inspectionAnswers);
+    const answersByInspection = new Map(answerRows.map((row) => {
+      try { return [row.inspectionId, JSON.parse(row.answersJson) as Answer[]]; } catch { return [row.inspectionId, [] as Answer[]]; }
+    }));
+    return Response.json({ inspections: rows.map((row) => ({ ...row, answers: answersByInspection.get(row.id) ?? [] })) });
   } catch (error) {
     return Response.json({ error: routeError(error) }, { status: 500 });
   }
@@ -97,6 +102,29 @@ export async function POST(request: Request) {
     });
 
     return Response.json({ inspection: { id, type: body.type, score, category: category.label, decisionNote: category.note } }, { status: 201 });
+  } catch (error) {
+    return Response.json({ error: routeError(error) }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as { id?: string; role?: "ras" | "manager"; verifierName?: string };
+    if (!body.id?.trim() || !body.role || !["ras", "manager"].includes(body.role) || !body.verifierName?.trim()) {
+      return Response.json({ error: "ID inspeksi, peran verifikator, dan nama wajib diisi." }, { status: 400 });
+    }
+    const userId = request.headers.get("oai-authenticated-user-id");
+    if (!userId) return Response.json({ error: "Login ChatGPT diperlukan." }, { status: 401 });
+    const [staff] = await getDb().select().from(staffUsers).where(eq(staffUsers.userId, userId)).limit(1);
+    if (!staff?.active || (staff.role !== "admin" && staff.role !== body.role)) return Response.json({ error: "Peran Anda tidak diizinkan melakukan verifikasi ini." }, { status: 403 });
+    const now = new Date().toISOString();
+    const values = body.role === "ras"
+      ? { rasVerifier: body.verifierName.trim(), rasVerifiedAt: now, updatedAt: now }
+      : { managerVerifier: body.verifierName.trim(), managerVerifiedAt: now, updatedAt: now };
+    const db = getDb();
+    await db.update(inspections).set(values).where(eq(inspections.id, body.id.trim()));
+    const [inspection] = await db.select().from(inspections).where(eq(inspections.id, body.id.trim())).limit(1);
+    return Response.json({ inspection });
   } catch (error) {
     return Response.json({ error: routeError(error) }, { status: 500 });
   }

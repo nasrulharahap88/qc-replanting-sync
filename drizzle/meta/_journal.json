@@ -29,6 +29,20 @@
       "when": 1797599583984,
       "tag": "0003_complex_angel",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797630564958,
+      "tag": "0004_glamorous_meggan",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797630754611,
+      "tag": "0005_wealthy_roland_deschain",
+      "breakpoints": true
     }
   ]
 }

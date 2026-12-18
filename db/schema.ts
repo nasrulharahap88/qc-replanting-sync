@@ -21,6 +21,10 @@ export const inspections = sqliteTable("inspections", {
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+  rasVerifier: text("ras_verifier"),
+  rasVerifiedAt: text("ras_verified_at"),
+  managerVerifier: text("manager_verifier"),
+  managerVerifiedAt: text("manager_verified_at"),
 });
 
 export const inspectionAnswers = sqliteTable("inspection_answers", {
@@ -28,4 +32,14 @@ export const inspectionAnswers = sqliteTable("inspection_answers", {
   inspectionId: text("inspection_id").notNull().references(() => inspections.id),
   answersJson: text("answers_json").notNull(),
   createdAt: text("created_at").notNull(),
+});
+
+export const staffUsers = sqliteTable("staff_users", {
+  userId: text("user_id").primaryKey(),
+  email: text("email").notNull().default(""),
+  displayName: text("display_name").notNull().default(""),
+  role: text("role").notNull().default("inspector"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
 });
