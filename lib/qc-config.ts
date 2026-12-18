@@ -102,6 +102,8 @@ export type Answer = {
   key: string;
   passCount: number;
   sampleCount: number;
+  result: string;
+  followUp: string;
 };
 
 export function calculateScore(type: QcType, answers: Answer[]) {
