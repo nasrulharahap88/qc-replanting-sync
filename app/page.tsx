@@ -1,0 +1,286 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Database,
+  LayoutDashboard,
+  Leaf,
+  ListChecks,
+  Menu,
+  Monitor,
+  Plus,
+  RefreshCw,
+  Smartphone,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react";
+import {
+  calculateScore,
+  categoryForScore,
+  QC_FORMS,
+  type Answer,
+  type QcType,
+} from "../lib/qc-config";
+
+type Mode = "dashboard" | "new" | "records";
+type SyncState = "synced" | "syncing" | "offline";
+
+type InspectionRecord = {
+  id: string;
+  type: string;
+  pt: string;
+  kebun: string;
+  afdeling: string;
+  blok: string;
+  inspectionDate: string;
+  activityDate?: string | null;
+  inspector: string;
+  score: number;
+  category: string;
+  decisionNote: string;
+  notes: string;
+  createdAt: string;
+  pending?: boolean;
+};
+
+type InspectionForm = {
+  pt: string;
+  kebun: string;
+  afdeling: string;
+  blok: string;
+  inspectionDate: string;
+  activityDate: string;
+  inspector: string;
+  notes: string;
+};
+
+const today = new Date().toISOString().slice(0, 10);
+const PENDING_KEY = "qc-replanting-pending";
+
+function newAnswers(type: QcType) {
+  return Object.fromEntries(
+    QC_FORMS[type].criteria.map((criterion) => [criterion.key, { key: criterion.key, passCount: 0, sampleCount: 5 }])
+  ) as Record<string, Answer>;
+}
+
+function scoreTone(score: number) {
+  if (score >= 95) return "good";
+  if (score >= 90) return "fair";
+  if (score >= 85) return "poor";
+  return "critical";
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+}
+
+function shortType(type: string) {
+  return QC_FORMS[type as QcType]?.shortLabel ?? type;
+}
+
+export default function Home() {
+  const [mode, setMode] = useState<Mode>("dashboard");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [selectedType, setSelectedType] = useState<QcType>("land-clearing");
+  const [records, setRecords] = useState<InspectionRecord[]>([]);
+  const [syncState, setSyncState] = useState<SyncState>("syncing");
+  const [syncMessage, setSyncMessage] = useState("Menghubungkan ke D1...");
+  const [pendingCount, setPendingCount] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      return (JSON.parse(window.localStorage.getItem(PENDING_KEY) || "[]") as unknown[]).length;
+    } catch {
+      return 0;
+    }
+  });
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [form, setForm] = useState<InspectionForm>({ pt: "", kebun: "", afdeling: "", blok: "", inspectionDate: today, activityDate: today, inspector: "", notes: "" });
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => newAnswers("land-clearing"));
+
+  const activeForm = QC_FORMS[selectedType];
+  const answerList = Object.values(answers);
+  const score = calculateScore(selectedType, answerList);
+  const category = categoryForScore(score);
+  const averageScore = records.length ? records.reduce((sum, record) => sum + Number(record.score || 0), 0) / records.length : 0;
+  const criticalCount = records.filter((record) => Number(record.score) < 85).length;
+
+  async function syncPending() {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    if (!raw) return;
+    let pending: unknown[] = [];
+    try {
+      pending = JSON.parse(raw) as unknown[];
+    } catch {
+      window.localStorage.removeItem(PENDING_KEY);
+    }
+    if (!pending.length) return;
+    setSyncState("syncing");
+    const remaining: unknown[] = [];
+    for (const payload of pending) {
+      try {
+        const response = await fetch("/api/inspections", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+        if (!response.ok) remaining.push(payload);
+      } catch {
+        remaining.push(payload);
+      }
+    }
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify(remaining));
+    setPendingCount(remaining.length);
+    if (!remaining.length) {
+      setSyncState("synced");
+      setSyncMessage("Semua perubahan tersinkron");
+      await loadRecords();
+    } else {
+      setSyncState("offline");
+      setSyncMessage(`${remaining.length} inspeksi menunggu koneksi`);
+    }
+  }
+
+  async function loadRecords() {
+    setSyncState("syncing");
+    try {
+      const response = await fetch("/api/inspections", { cache: "no-store" });
+      const data = (await response.json()) as { inspections?: InspectionRecord[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Gagal membaca database");
+      setRecords(data.inspections ?? []);
+      setSyncState("synced");
+      setSyncMessage("Tersinkron dengan D1");
+      await syncPending();
+    } catch (error) {
+      setSyncState("offline");
+      setSyncMessage(error instanceof Error ? error.message : "Mode offline aktif");
+    }
+  }
+
+  useEffect(() => {
+    void loadRecords();
+    const onOnline = () => void syncPending();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+    // The functions intentionally run once on mount and are not event dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function resetForm(type: QcType = selectedType) {
+    setSelectedType(type);
+    setAnswers(newAnswers(type));
+    setForm((current) => ({ ...current, inspectionDate: today, activityDate: today, notes: "" }));
+  }
+
+  function updateAnswer(key: string, field: "passCount" | "sampleCount", value: string) {
+    const parsed = Math.max(0, Number(value) || 0);
+    setAnswers((current) => ({ ...current, [key]: { ...current[key], [field]: field === "passCount" ? Math.min(parsed, current[key].sampleCount) : parsed } }));
+  }
+
+  async function submitInspection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form.inspector.trim()) {
+      setNotice({ tone: "error", text: "Nama pemeriksa wajib diisi." });
+      return;
+    }
+    const payload = { id: crypto.randomUUID(), type: selectedType, ...form, answers: answerList };
+    const optimistic: InspectionRecord = { id: payload.id, type: selectedType, pt: form.pt, kebun: form.kebun, afdeling: form.afdeling, blok: form.blok, inspectionDate: form.inspectionDate, activityDate: form.activityDate, inspector: form.inspector, score, category: category.label, decisionNote: category.note, notes: form.notes, createdAt: new Date().toISOString() };
+    try {
+      setSyncState("syncing");
+      const response = await fetch("/api/inspections", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Data gagal disimpan");
+      setRecords((current) => [optimistic, ...current]);
+      setSyncState("synced");
+      setSyncMessage("Inspeksi tersimpan ke D1");
+      setNotice({ tone: "success", text: `${activeForm.label} berhasil disimpan dan dapat dilihat di web.` });
+      setMode("dashboard");
+      resetForm();
+    } catch {
+      const existing = JSON.parse(window.localStorage.getItem(PENDING_KEY) || "[]") as unknown[];
+      window.localStorage.setItem(PENDING_KEY, JSON.stringify([...existing, payload]));
+      setPendingCount(existing.length + 1);
+      setRecords((current) => [{ ...optimistic, pending: true }, ...current]);
+      setSyncState("offline");
+      setSyncMessage("Disimpan di perangkat; akan disinkron saat online");
+      setNotice({ tone: "success", text: "Koneksi belum tersedia. Data disimpan di perangkat dan akan dikirim otomatis saat online." });
+      setMode("dashboard");
+      resetForm();
+    }
+  }
+
+  function openNew(type: QcType = selectedType) {
+    resetForm(type);
+    setMode("new");
+    setMobileMenu(false);
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f6f8f5] text-[#17352b]">
+      <header className="sticky top-0 z-30 border-b border-[#dbe6dd] bg-[#f6f8f5]/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8">
+          <button className="flex items-center gap-3 text-left" onClick={() => setMode("dashboard")} aria-label="Kembali ke dashboard"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#0f6048] text-white shadow-[0_8px_20px_rgb(15_96_72/25%)]"><Leaf size={21} /></span><span><span className="block text-[15px] font-extrabold tracking-[-0.02em]">QC Replanting</span><span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#71867a]">Field sync</span></span></button>
+          <nav className="hidden items-center gap-1 rounded-2xl border border-[#dbe6dd] bg-white/70 p-1 md:flex"><NavButton active={mode === "dashboard"} icon={<LayoutDashboard size={16} />} label="Dashboard" onClick={() => setMode("dashboard")} /><NavButton active={mode === "new"} icon={<ClipboardCheck size={16} />} label="Input QC" onClick={() => openNew()} /><NavButton active={mode === "records"} icon={<ListChecks size={16} />} label="Riwayat" onClick={() => setMode("records")} /></nav>
+          <div className="hidden items-center gap-3 sm:flex"><SyncChip state={syncState} message={syncMessage} pendingCount={pendingCount} /><button className="grid h-10 w-10 place-items-center rounded-xl border border-[#dbe6dd] bg-white text-[#557063] transition hover:border-[#0f6048] hover:text-[#0f6048]" onClick={() => void loadRecords()} title="Refresh data" aria-label="Refresh data"><RefreshCw size={17} /></button></div>
+          <button className="grid h-10 w-10 place-items-center rounded-xl border border-[#dbe6dd] bg-white md:hidden" onClick={() => setMobileMenu((open) => !open)} aria-label="Buka menu">{mobileMenu ? <X size={19} /> : <Menu size={19} />}</button>
+        </div>
+        {mobileMenu && <div className="border-t border-[#dbe6dd] bg-white px-4 py-3 md:hidden"><div className="grid gap-2"><NavButton active={mode === "dashboard"} icon={<LayoutDashboard size={16} />} label="Dashboard" onClick={() => { setMode("dashboard"); setMobileMenu(false); }} /><NavButton active={mode === "new"} icon={<ClipboardCheck size={16} />} label="Input QC" onClick={() => openNew()} /><NavButton active={mode === "records"} icon={<ListChecks size={16} />} label="Riwayat" onClick={() => { setMode("records"); setMobileMenu(false); }} /></div><div className="mt-3 sm:hidden"><SyncChip state={syncState} message={syncMessage} pendingCount={pendingCount} /></div></div>}
+      </header>
+      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 sm:py-10">
+        {notice && <div className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${notice.tone === "success" ? "border-[#b9dfc8] bg-[#effaf1] text-[#22643d]" : "border-[#f1c4bd] bg-[#fff4f1] text-[#9d4235]"}`}><span className="flex items-center gap-2">{notice.tone === "success" ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}{notice.text}</span><button onClick={() => setNotice(null)} aria-label="Tutup notifikasi"><X size={17} /></button></div>}
+        {mode === "dashboard" && <Dashboard records={records} averageScore={averageScore} criticalCount={criticalCount} onNew={() => openNew()} onType={openNew} />}
+        {mode === "records" && <Records records={records} onNew={() => openNew()} />}
+        {mode === "new" && <InspectionFormView type={selectedType} form={form} setForm={setForm} answers={answers} activeForm={activeForm} score={score} category={category} updateAnswer={updateAnswer} onType={(type) => resetForm(type)} onCancel={() => setMode("dashboard")} onSubmit={submitInspection} />}
+      </div>
+    </main>
+  );
+}
+
+function NavButton({ active, icon, label, onClick }: { active: boolean; icon: React.ReactNode; label: string; onClick: () => void }) {
+  return <button onClick={onClick} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition ${active ? "bg-[#0f6048] text-white shadow-[0_6px_16px_rgb(15_96_72/20%)]" : "text-[#60786d] hover:bg-[#edf4ef] hover:text-[#17352b]"}`}>{icon}{label}</button>;
+}
+
+function SyncChip({ state, message, pendingCount }: { state: SyncState; message: string; pendingCount: number }) {
+  const offline = state === "offline";
+  return <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${offline ? "border-[#efcf9e] bg-[#fff9eb] text-[#956a20]" : "border-[#cce5d3] bg-[#f1fbf2] text-[#2e7250]"}`}><span className="grid h-6 w-6 place-items-center rounded-lg bg-white/70">{offline ? <WifiOff size={14} /> : state === "syncing" ? <RefreshCw className="animate-spin" size={14} /> : <Wifi size={14} />}</span><span>{pendingCount ? `${pendingCount} pending` : message}</span></div>;
+}
+
+function Dashboard({ records, averageScore, criticalCount, onNew, onType }: { records: InspectionRecord[]; averageScore: number; criticalCount: number; onNew: () => void; onType: (type: QcType) => void }) {
+  const recent = records.slice(0, 5);
+  return <section className="space-y-7"><div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]"><div className="relative overflow-hidden rounded-[28px] bg-[#0f6048] px-6 py-7 text-white shadow-[0_18px_45px_rgb(15_96_72/18%)] sm:px-9 sm:py-9"><div className="absolute -right-16 -top-20 h-60 w-60 rounded-full border-[22px] border-white/10" /><div className="absolute -bottom-28 right-20 h-64 w-64 rounded-full border-[22px] border-white/5" /><p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#bce7c8]">Sistem kontrol kualitas replanting</p><h1 className="max-w-xl text-3xl font-black tracking-[-0.045em] sm:text-5xl">Dari kebun ke dashboard, tetap satu data.</h1><p className="mt-4 max-w-xl text-sm leading-6 text-[#d2f1d9] sm:text-base">Input inspeksi dari lapangan lewat mobile. Supervisor melihat skor, kategori, dan riwayat yang sama melalui web.</p><div className="mt-7 flex flex-wrap gap-3"><button onClick={onNew} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#0f6048] transition hover:bg-[#e8f7eb]"><Plus size={17} /> Mulai inspeksi</button><span className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-semibold text-[#d2f1d9]"><Database size={16} /> D1 sync ready</span></div></div><div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-1"><Metric label="Total inspeksi" value={String(records.length)} note="tersimpan di workspace" icon={<ClipboardCheck size={18} />} /><Metric label="Rata-rata nilai" value={records.length ? `${averageScore.toFixed(1)}%` : "—"} note="dari seluruh inspeksi" icon={<Activity size={18} />} /><Metric label="Perlu tindak lanjut" value={String(criticalCount)} note="nilai di bawah 85%" icon={<AlertTriangle size={18} />} accent={criticalCount > 0} /></div></div><div className="flex items-end justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Quick start</p><h2 className="mt-1 text-2xl font-black tracking-[-0.035em]">Pilih form QC</h2></div><div className="hidden items-center gap-2 text-xs font-semibold text-[#71867a] sm:flex"><Smartphone size={16} /> Mobile friendly <span className="mx-1">•</span><Monitor size={16} /> Web dashboard</div></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{(Object.entries(QC_FORMS) as [QcType, (typeof QC_FORMS)[QcType]][]).map(([type, item], index) => <button key={type} onClick={() => onType(type)} className="group rounded-2xl border border-[#dbe6dd] bg-white p-5 text-left shadow-[0_8px_22px_rgb(31_65_49/4%)] transition hover:-translate-y-0.5 hover:border-[#77b88b] hover:shadow-[0_14px_30px_rgb(31_65_49/9%)]"><div className={`mb-5 grid h-10 w-10 place-items-center rounded-xl ${index % 2 ? "bg-[#fff4dc] text-[#b57a20]" : "bg-[#e9f7eb] text-[#0f6048]"}`}><span className="text-sm font-black">0{index + 1}</span></div><h3 className="font-extrabold text-[#17352b]">{item.label}</h3><p className="mt-2 min-h-10 text-xs leading-5 text-[#72857b]">{item.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-[#0f6048]">Buka form <ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span></button>)}</div><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-7"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Monitoring</p><h2 className="mt-1 text-xl font-black tracking-[-0.03em]">Inspeksi terbaru</h2></div><button onClick={() => onType("land-clearing")} className="hidden items-center gap-1 text-sm font-extrabold text-[#0f6048] sm:flex">Lihat semua <ChevronRight size={16} /></button></div>{recent.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[660px] text-left text-sm"><thead className="border-b border-[#e5eee7] text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#81958a]"><tr><th className="pb-3">Form</th><th className="pb-3">Lokasi</th><th className="pb-3">Pemeriksa</th><th className="pb-3">Tanggal</th><th className="pb-3 text-right">Nilai</th></tr></thead><tbody>{recent.map((record) => <RecordRow key={record.id} record={record} />)}</tbody></table></div> : <EmptyState onNew={onNew} />}</section></section>;
+}
+
+function Metric({ label, value, note, icon, accent = false }: { label: string; value: string; note: string; icon: React.ReactNode; accent?: boolean }) {
+  return <div className={`rounded-2xl border bg-white p-4 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-5 ${accent ? "border-[#f1d8a9]" : "border-[#dbe6dd]"}`}><div className={`mb-4 grid h-9 w-9 place-items-center rounded-xl ${accent ? "bg-[#fff4dc] text-[#b57a20]" : "bg-[#e9f7eb] text-[#0f6048]"}`}>{icon}</div><p className="text-xs font-bold text-[#71867a]">{label}</p><p className="mt-1 text-2xl font-black tracking-[-0.04em]">{value}</p><p className="mt-1 text-[11px] text-[#8aa094]">{note}</p></div>;
+}
+
+function RecordRow({ record }: { record: InspectionRecord }) {
+  const tone = scoreTone(Number(record.score));
+  return <tr className="border-b border-[#eef3ef] last:border-0"><td className="py-4"><span className="font-bold text-[#315447]">{shortType(record.type)}</span>{record.pending && <span className="ml-2 rounded-md bg-[#fff4dc] px-1.5 py-1 text-[10px] font-bold text-[#956a20]">pending</span>}</td><td className="py-4 text-[#60786d]">{[record.kebun, record.blok].filter(Boolean).join(" / ") || "Lokasi belum diisi"}</td><td className="py-4 text-[#60786d]">{record.inspector || "—"}</td><td className="py-4 text-[#60786d]">{formatDate(record.inspectionDate)}</td><td className="py-4 text-right"><ScorePill score={Number(record.score)} tone={tone} /></td></tr>;
+}
+
+function ScorePill({ score, tone }: { score: number; tone: string }) {
+  const classes = tone === "good" ? "bg-[#e9f7eb] text-[#277447]" : tone === "fair" ? "bg-[#edf4ff] text-[#456eaa]" : tone === "poor" ? "bg-[#fff4dc] text-[#956a20]" : "bg-[#fff0ed] text-[#a6493b]";
+  return <span className={`inline-flex min-w-[74px] justify-center rounded-lg px-2.5 py-1.5 text-xs font-black ${classes}`}>{score.toFixed(1)}%</span>;
+}
+
+function EmptyState({ onNew }: { onNew: () => void }) {
+  return <div className="mt-5 rounded-2xl border border-dashed border-[#c9dbce] bg-[#fbfdfb] px-5 py-10 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#e9f7eb] text-[#0f6048]"><ClipboardCheck size={20} /></div><h3 className="mt-4 font-extrabold">Belum ada inspeksi</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#72857b]">Mulai dari satu form QC. Data yang tersimpan akan muncul di dashboard ini dan web supervisor.</p><button onClick={onNew} className="mt-5 rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white">Buat inspeksi pertama</button></div>;
+}
+
+function Records({ records, onNew }: { records: InspectionRecord[]; onNew: () => void }) {
+  const [filter, setFilter] = useState("all");
+  const filtered = filter === "all" ? records : records.filter((record) => record.type === filter);
+  return <section className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Data center</p><h1 className="mt-1 text-3xl font-black tracking-[-0.04em]">Riwayat inspeksi</h1><p className="mt-2 text-sm text-[#72857b]">Satu daftar untuk data dari lapangan maupun web.</p></div><button onClick={onNew} className="inline-flex items-center gap-2 rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white"><Plus size={17} /> Input baru</button></div><div className="flex gap-2 overflow-x-auto pb-1"><button onClick={() => setFilter("all")} className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-extrabold ${filter === "all" ? "bg-[#0f6048] text-white" : "border border-[#dbe6dd] bg-white text-[#60786d]"}`}>Semua ({records.length})</button>{(Object.entries(QC_FORMS) as [QcType, (typeof QC_FORMS)[QcType]][]).map(([type, item]) => <button key={type} onClick={() => setFilter(type)} className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-extrabold ${filter === type ? "bg-[#0f6048] text-white" : "border border-[#dbe6dd] bg-white text-[#60786d]"}`}>{item.shortLabel}</button>)}</div><div className="overflow-x-auto rounded-[24px] border border-[#dbe6dd] bg-white p-4 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-6">{filtered.length ? <table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-[#e5eee7] text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#81958a]"><tr><th className="pb-3">Form</th><th className="pb-3">PT / Kebun</th><th className="pb-3">Afdeling / Blok</th><th className="pb-3">Pemeriksa</th><th className="pb-3">Tanggal</th><th className="pb-3 text-right">Kategori</th></tr></thead><tbody>{filtered.map((record) => <tr key={record.id} className="border-b border-[#eef3ef] last:border-0"><td className="py-4 font-bold">{shortType(record.type)}</td><td className="py-4 text-[#60786d]">{[record.pt, record.kebun].filter(Boolean).join(" / ") || "—"}</td><td className="py-4 text-[#60786d]">{[record.afdeling, record.blok].filter(Boolean).join(" / ") || "—"}</td><td className="py-4 text-[#60786d]">{record.inspector || "—"}</td><td className="py-4 text-[#60786d]">{formatDate(record.inspectionDate)}</td><td className="py-4 text-right"><div className="flex flex-col items-end gap-1"><ScorePill score={Number(record.score)} tone={scoreTone(Number(record.score))} /><span className="text-[10px] font-bold text-[#81958a]">{record.category}</span></div></td></tr>)}</tbody></table> : <EmptyState onNew={onNew} />}</div></section>;
+}
+
+function InspectionFormView({ type, form, setForm, answers, activeForm, score, category, updateAnswer, onType, onCancel, onSubmit }: { type: QcType; form: InspectionForm; setForm: React.Dispatch<React.SetStateAction<InspectionForm>>; answers: Record<string, Answer>; activeForm: (typeof QC_FORMS)[QcType]; score: number; category: ReturnType<typeof categoryForScore>; updateAnswer: (key: string, field: "passCount" | "sampleCount", value: string) => void; onType: (type: QcType) => void; onCancel: () => void; onSubmit: (event: React.FormEvent<HTMLFormElement>) => void }) {
+  return <section className="mx-auto max-w-6xl space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Form inspeksi lapangan</p><h1 className="mt-1 text-3xl font-black tracking-[-0.04em]">Input QC replanting</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#72857b]">Isi jumlah sampel yang memenuhi standar. Nilai dihitung otomatis mengikuti bobot pada workbook QC Replanting.</p></div><button onClick={onCancel} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-3 text-sm font-extrabold text-[#60786d]">Batal</button></div><div className="grid gap-6 lg:grid-cols-[1fr_330px]"><form onSubmit={onSubmit} className="space-y-5"><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-7"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black">Identitas pemeriksaan</h2><p className="mt-1 text-xs text-[#81958a]">Data ini tampil di rekap web.</p></div><span className="rounded-lg bg-[#e9f7eb] px-2.5 py-1.5 text-[11px] font-extrabold text-[#2e7250]">Draft otomatis</span></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Jenis form"><select value={type} onChange={(event) => onType(event.target.value as QcType)} className="control">{(Object.entries(QC_FORMS) as [QcType, (typeof QC_FORMS)[QcType]][]).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></Field><Field label="Pemeriksa *"><input required value={form.inspector} onChange={(event) => setForm((current) => ({ ...current, inspector: event.target.value }))} className="control" placeholder="Nama pemeriksa" /></Field><Field label="PT"><input value={form.pt} onChange={(event) => setForm((current) => ({ ...current, pt: event.target.value }))} className="control" placeholder="Nama perusahaan" /></Field><Field label="Kebun"><input value={form.kebun} onChange={(event) => setForm((current) => ({ ...current, kebun: event.target.value }))} className="control" placeholder="Nama kebun" /></Field><Field label="Afdeling"><input value={form.afdeling} onChange={(event) => setForm((current) => ({ ...current, afdeling: event.target.value }))} className="control" placeholder="Afdeling" /></Field><Field label="Blok"><input value={form.blok} onChange={(event) => setForm((current) => ({ ...current, blok: event.target.value }))} className="control" placeholder="Contoh: A12" /></Field><Field label="Tanggal kegiatan"><input type="date" value={form.activityDate} onChange={(event) => setForm((current) => ({ ...current, activityDate: event.target.value }))} className="control" /></Field><Field label="Tanggal pemeriksaan"><input required type="date" value={form.inspectionDate} onChange={(event) => setForm((current) => ({ ...current, inspectionDate: event.target.value }))} className="control" /></Field></div></section><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-black">Hasil sampling</h2><p className="mt-1 text-xs leading-5 text-[#81958a]">{activeForm.samplePlan}</p></div><span className="rounded-lg bg-[#f3f8f4] px-2.5 py-1.5 text-[11px] font-bold text-[#60786d]">{activeForm.criteria.length} parameter · bobot 100%</span></div><div className="mt-5 space-y-3">{activeForm.criteria.map((criterion) => { const answer = answers[criterion.key]; return <div key={criterion.key} className="rounded-2xl border border-[#e4eee6] bg-[#fbfdfb] p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#e9f7eb] text-[10px] font-black text-[#0f6048]">{Math.round(criterion.weight * 100)}%</span><p className="font-extrabold text-[#315447]">{criterion.label}</p></div><p className="mt-1 pl-8 text-xs text-[#81958a]">Standar: {criterion.standard}</p></div><div className="grid grid-cols-2 gap-2 sm:w-[210px]"><label className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#81958a]">Sesuai<input type="number" min="0" max={answer.sampleCount} value={answer.passCount} onChange={(event) => updateAnswer(criterion.key, "passCount", event.target.value)} className="control mt-1 text-center font-extrabold" /></label><label className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#81958a]">Total<input type="number" min="0" value={answer.sampleCount} onChange={(event) => updateAnswer(criterion.key, "sampleCount", event.target.value)} className="control mt-1 text-center font-extrabold" /></label></div></div></div>; })}</div></section><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 shadow-[0_8px_22px_rgb(31_65_49/4%)] sm:p-7"><Field label="Catatan lapangan"><textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} className="control min-h-[96px] resize-y" placeholder="Tulis ketidaksesuaian, tindakan perbaikan, atau catatan lainnya..." /></Field><button type="submit" className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f6048] px-4 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_20px_rgb(15_96_72/18%)] transition hover:bg-[#0b4d3a]"><Check size={18} /> Simpan inspeksi</button></section></form><aside className="space-y-4 lg:sticky lg:top-[96px] lg:h-fit"><div className="rounded-[24px] bg-[#0f6048] p-6 text-white shadow-[0_18px_38px_rgb(15_96_72/18%)]"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#bce7c8]">Live score</p><div className="mt-5 flex items-end justify-between gap-4"><span className="text-5xl font-black tracking-[-0.06em]">{score.toFixed(1)}%</span><span className="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-black">{category.label}</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#c8efcf] transition-all" style={{ width: `${Math.min(100, score)}%` }} /></div><p className="mt-4 text-sm leading-6 text-[#d2f1d9]">{category.note}</p></div><div className="rounded-[24px] border border-[#dbe6dd] bg-white p-5"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#71867a]">Cara hitung</p><p className="mt-3 text-sm leading-6 text-[#60786d]">Jumlah sampel sesuai ÷ total sampel × bobot parameter. Semua parameter dijumlahkan menjadi nilai QC.</p><div className="mt-4 grid gap-2 text-xs font-bold text-[#60786d]"><span className="flex items-center gap-2"><CheckCircle2 size={15} className="text-[#2e7250]" /> 95–100%: siap lanjut</span><span className="flex items-center gap-2"><AlertTriangle size={15} className="text-[#b57a20]" /> &lt; 95%: tindak lanjut</span></div></div></aside></div></section>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-xs font-bold text-[#60786d]"><span className="mb-1.5 block">{label}</span>{children}</label>;
+}

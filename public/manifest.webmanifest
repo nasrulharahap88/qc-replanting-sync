@@ -1,0 +1,11 @@
+{
+  "name": "QC Replanting Sync",
+  "short_name": "QC Replanting",
+  "description": "Input inspeksi QC replanting dari mobile dengan dashboard web tersinkron.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f5",
+  "theme_color": "#0f6048",
+  "lang": "id-ID",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
