@@ -1,19 +1,13 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { staffUsers } from "../../../db/schema";
+import { getAppUser } from "../../../lib/app-auth";
 
 type Role = "admin" | "inspector" | "ras" | "manager";
 const roles: Role[] = ["admin", "inspector", "ras", "manager"];
 
-function actor(request: Request) {
-  const userId = request.headers.get("oai-authenticated-user-id");
-  const email = request.headers.get("oai-authenticated-user-email") ?? "";
-  const displayName = request.headers.get("oai-authenticated-user-full-name") ?? email;
-  return userId ? { userId, email, displayName } : null;
-}
-
 async function currentStaff(request: Request) {
-  const current = actor(request);
+  const current = await getAppUser(request);
   if (!current) return null;
   const db = getDb();
   let [staff] = await db.select().from(staffUsers).where(eq(staffUsers.userId, current.userId)).limit(1);

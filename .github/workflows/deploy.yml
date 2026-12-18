@@ -15,6 +15,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
       D1_DATABASE_NAME: qc-replanting-db
+      ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      APP_AUTH_SECRET: ${{ secrets.APP_AUTH_SECRET }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,5 +36,10 @@ jobs:
         run: node --input-type=module -e "import fs from 'node:fs'; const file = 'dist/server/wrangler.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); for (const database of config.d1_databases ?? []) database.migrations_dir = '../../drizzle'; fs.writeFileSync(file, JSON.stringify(config, null, 2));"
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply qc-replanting-db --remote --config dist/server/wrangler.json
+      - name: Set application secrets
+        run: |
+          printf '%s' "$ADMIN_USERNAME" | npx wrangler secret put ADMIN_USERNAME --config dist/server/wrangler.json
+          printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD --config dist/server/wrangler.json
+          printf '%s' "$APP_AUTH_SECRET" | npx wrangler secret put APP_AUTH_SECRET --config dist/server/wrangler.json
       - name: Deploy Worker
         run: npx wrangler deploy --config dist/server/wrangler.json

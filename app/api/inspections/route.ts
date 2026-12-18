@@ -8,6 +8,7 @@ import {
   type QcType,
 } from "../../../lib/qc-config";
 import { inspectionAnswers, inspections, staffUsers } from "../../../db/schema";
+import { getAppUser } from "../../../lib/app-auth";
 
 function routeError(error: unknown) {
   const message = error instanceof Error ? error.message : "Unexpected error";
@@ -113,7 +114,7 @@ export async function PATCH(request: Request) {
     if (!body.id?.trim() || !body.role || !["ras", "manager"].includes(body.role) || !body.verifierName?.trim()) {
       return Response.json({ error: "ID inspeksi, peran verifikator, dan nama wajib diisi." }, { status: 400 });
     }
-    const userId = request.headers.get("oai-authenticated-user-id");
+    const userId = (await getAppUser(request))?.userId;
     if (!userId) return Response.json({ error: "Login ChatGPT diperlukan." }, { status: 401 });
     const [staff] = await getDb().select().from(staffUsers).where(eq(staffUsers.userId, userId)).limit(1);
     if (!staff?.active || (staff.role !== "admin" && staff.role !== body.role)) return Response.json({ error: "Peran Anda tidak diizinkan melakukan verifikasi ini." }, { status: 403 });
