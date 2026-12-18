@@ -5,6 +5,7 @@ MVP aplikasi responsif/PWA untuk inspeksi Quality Control replanting. Struktur f
 ## Fitur MVP
 
 - Form mobile-friendly untuk Land Clearing, Land Preparation, Pra Tanam, Tanam, dan Kesehatan Tanaman.
+- Pencatatan jalur/baris sampling di setiap inspeksi.
 - Perhitungan nilai berbobot dan kategori Very Poor sampai Very Good.
 - Dashboard dan riwayat inspeksi untuk web/supervisor.
 - Sinkronisasi terpusat melalui Cloudflare Worker + D1.

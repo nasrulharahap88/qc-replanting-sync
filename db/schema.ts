@@ -7,6 +7,7 @@ export const inspections = sqliteTable("inspections", {
   kebun: text("kebun").notNull().default(""),
   afdeling: text("afdeling").notNull().default(""),
   blok: text("blok").notNull().default(""),
+  samplingPath: text("sampling_path").notNull().default(""),
   inspectionDate: text("inspection_date").notNull(),
   activityDate: text("activity_date"),
   inspector: text("inspector").notNull().default(""),
