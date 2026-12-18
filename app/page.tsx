@@ -67,7 +67,7 @@ type InspectionForm = {
 
 const today = new Date().toISOString().slice(0, 10);
 const PENDING_KEY = "qc-replanting-pending";
-const samplingPathOptions = [3, 13, 23, 33, 43, 53, 63, 73, 83, 93].map(String);
+const samplingPathOptions = Array.from({ length: 14 }, (_, index) => String(3 + index * 10));
 const samplePlantOptions = [5, 10, 15, 20, 25].map(String);
 
 function newAnswers(type: QcType) {
