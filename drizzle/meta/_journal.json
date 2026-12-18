@@ -15,6 +15,13 @@
       "when": 1797578580591,
       "tag": "0001_same_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797598482117,
+      "tag": "0002_fresh_kabuki",
+      "breakpoints": true
     }
   ]
 }

@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       afdeling?: string;
       blok?: string;
       samplingPath?: string;
+      samplePlant?: string;
       inspectionDate?: string;
       activityDate?: string;
       inspector?: string;
@@ -50,8 +51,8 @@ export async function POST(request: Request) {
     if (!body.type || !(body.type in QC_FORMS)) {
       return Response.json({ error: "Jenis inspeksi wajib dipilih." }, { status: 400 });
     }
-    if (!body.inspectionDate || !body.inspector?.trim() || !body.samplingPath?.trim()) {
-      return Response.json({ error: "Jalur sampling, tanggal pemeriksaan, dan pemeriksa wajib diisi." }, { status: 400 });
+    if (!body.inspectionDate || !body.inspector?.trim() || !body.samplingPath?.trim() || !body.samplePlant?.trim()) {
+      return Response.json({ error: "Jalur sampling, pokok sampel, tanggal pemeriksaan, dan pemeriksa wajib diisi." }, { status: 400 });
     }
 
     const answers = Array.isArray(body.answers) ? body.answers : [];
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       afdeling: body.afdeling?.trim() ?? "",
       blok: body.blok?.trim() ?? "",
       samplingPath: body.samplingPath.trim(),
+      samplePlant: body.samplePlant.trim(),
       inspectionDate: body.inspectionDate,
       activityDate: body.activityDate?.trim() || null,
       inspector: body.inspector.trim(),

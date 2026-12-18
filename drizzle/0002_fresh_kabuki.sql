@@ -1,0 +1,1 @@
+ALTER TABLE `inspections` ADD `sample_plant` text DEFAULT '' NOT NULL;
