@@ -73,3 +73,14 @@ button { cursor: pointer; }
 }
 .control:focus { border-color: #72b687; box-shadow: 0 0 0 3px rgb(114 182 135 / 15%); }
 .control::placeholder { color: #a1b2a8; }
+
+@page { size: A4; margin: 9mm; }
+@media print {
+  body { background: #ffffff !important; font-size: 10px; }
+  .print-report { width: 100%; margin: 0; gap: 0.45rem; }
+  .print-report > section { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border-color: #cfded3 !important; padding: 0.65rem !important; }
+  .print-report h2 { font-size: 15px !important; letter-spacing: 0.02em; }
+  .print-report table { font-size: 8px; }
+  .print-report th, .print-report td { padding-top: 0.18rem !important; padding-bottom: 0.18rem !important; }
+  .print-report img { width: 48px !important; height: 48px !important; }
+}
