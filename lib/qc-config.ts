@@ -3,6 +3,7 @@ export type Criterion = {
   label: string;
   standard: string;
   weight: number;
+  resultOptions?: string[];
 };
 
 export type QcForm = {
@@ -98,6 +99,41 @@ export const QC_FORMS = {
 
 export type QcType = keyof typeof QC_FORMS;
 
+const RESULT_OPTIONS: Record<string, Record<string, string[]>> = {
+  "land-clearing": {
+    "hexaconazole-dose": ["Sesuai Panduan", "Tidak Sesuai Panduan"],
+  },
+  "land-preparation": {
+    "metharizium-dose": ["Sesuai Panduan", "Tidak Sesuai Panduan"],
+    "kaptan-dose": ["Sesuai Panduan", "Tidak Sesuai Panduan"],
+  },
+  tanam: {
+    "seedling-quality": ["Normal", "Tidak Normal"],
+    "legume-growth": ["Sesuai Panduan", "Tidak Sesuai Panduan"],
+  },
+  "kesehatan-tanaman": {
+    "leaf-color": ["Sehat", "Kurang Sehat", "Tidak Sehat"],
+    saucer: ["Standar", "Semak", "Tergenang"],
+    "harvesting-path": ["Standar", "Semak"],
+    "field-path": ["Standar", "Semak"],
+    stand: ["Standar", "Doyong"],
+    pest: ["Tidak Terserang Hama", "Terserang Hama"],
+    disease: ["Tidak Terserang Penyakit", "Terserang Penyakit"],
+    legume: ["Sesuai Panduan", "Tidak Sesuai Panduan"],
+  },
+};
+
+export function resultOptionsForCriterion(type: QcType, key: string) {
+  return RESULT_OPTIONS[type]?.[key] ?? ["Standar", "Tidak Standar"];
+}
+
+export function scoreForResult(type: QcType, key: string, result: string) {
+  const options = resultOptionsForCriterion(type, key);
+  const index = options.indexOf(result);
+  if (index < 0) return null;
+  return options.length === 1 ? 100 : ((options.length - 1 - index) / (options.length - 1)) * 100;
+}
+
 export type Answer = {
   key: string;
   passCount: number;
@@ -110,6 +146,8 @@ export function calculateScore(type: QcType, answers: Answer[]) {
   const answerMap = new Map(answers.map((answer) => [answer.key, answer]));
   return QC_FORMS[type].criteria.reduce((score, criterion) => {
     const answer = answerMap.get(criterion.key);
+    const resultScore = scoreForResult(type, criterion.key, answer?.result ?? "");
+    if (resultScore !== null) return score + resultScore * criterion.weight;
     const sampleCount = Math.max(0, answer?.sampleCount ?? 0);
     const passCount = Math.min(sampleCount, Math.max(0, answer?.passCount ?? 0));
     if (!sampleCount) return score;
