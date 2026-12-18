@@ -9,6 +9,8 @@ export const inspections = sqliteTable("inspections", {
   blok: text("blok").notNull().default(""),
   samplingPath: text("sampling_path").notNull().default(""),
   samplePlant: text("sample_plant").notNull().default(""),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
   inspectionDate: text("inspection_date").notNull(),
   activityDate: text("activity_date"),
   inspector: text("inspector").notNull().default(""),

@@ -41,6 +41,8 @@ export async function POST(request: Request) {
       blok?: string;
       samplingPath?: string;
       samplePlant?: string;
+      latitude?: number | string | null;
+      longitude?: number | string | null;
       inspectionDate?: string;
       activityDate?: string;
       inspector?: string;
@@ -62,6 +64,8 @@ export async function POST(request: Request) {
     const id = body.id?.trim() || crypto.randomUUID();
     const createdBy = request.headers.get("oai-authenticated-user-id");
     const db = getDb();
+    const latitude = body.latitude === null || body.latitude === undefined || body.latitude === "" ? null : Number(body.latitude);
+    const longitude = body.longitude === null || body.longitude === undefined || body.longitude === "" ? null : Number(body.longitude);
 
     await db.insert(inspections).values({
       id,
@@ -72,6 +76,8 @@ export async function POST(request: Request) {
       blok: body.blok?.trim() ?? "",
       samplingPath: body.samplingPath.trim(),
       samplePlant: body.samplePlant.trim(),
+      latitude: Number.isFinite(latitude) ? latitude : null,
+      longitude: Number.isFinite(longitude) ? longitude : null,
       inspectionDate: body.inspectionDate,
       activityDate: body.activityDate?.trim() || null,
       inspector: body.inspector.trim(),
