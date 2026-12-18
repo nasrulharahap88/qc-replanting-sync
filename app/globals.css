@@ -61,6 +61,13 @@ button, input, select, textarea { letter-spacing: -0.006em; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 
+[class~="font-extrabold"][class~="text-[#315447]"],
+.print-report td:nth-child(2),
+.print-report .w-40 {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
 .control {
   width: 100%;
   border: 1px solid #dbe6dd;
