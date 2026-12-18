@@ -77,6 +77,8 @@ button { cursor: pointer; }
 @page { size: A4; margin: 9mm; }
 @media print {
   body { background: #ffffff !important; font-size: 10px; }
+  aside, header { display: none !important; }
+  main { padding-left: 0 !important; }
   .print-report { width: 100%; margin: 0; gap: 0.45rem; }
   .print-report > section { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border-color: #cfded3 !important; padding: 0.65rem !important; }
   .print-report h2 { font-size: 15px !important; letter-spacing: 0.02em; }
