@@ -48,3 +48,13 @@ export async function PATCH(request: Request) {
   await getDb().update(staffUsers).set({ ...(body.role ? { role: body.role } : {}), ...(body.active === undefined ? {} : { active: body.active }), ...(body.password ? { passwordHash: await hashPassword(body.password) } : {}), ...(body.phone === undefined ? {} : { phone: body.phone.trim() }), ...(body.reportRecipient === undefined ? {} : { reportRecipient: body.reportRecipient }), updatedAt: new Date().toISOString() }).where(eq(staffUsers.userId, body.userId.trim()));
   return Response.json({ ok: true });
 }
+
+export async function DELETE(request: Request) {
+  const current = await currentStaff(request);
+  if (!current || current.role !== "admin") return Response.json({ error: "Hanya admin yang dapat menghapus petugas." }, { status: 403 });
+  const body = (await request.json()) as { userId?: string };
+  if (!body.userId?.trim()) return Response.json({ error: "User ID wajib diisi." }, { status: 400 });
+  if (body.userId.trim() === current.userId) return Response.json({ error: "Admin yang sedang login tidak dapat menghapus dirinya sendiri." }, { status: 400 });
+  await getDb().delete(staffUsers).where(eq(staffUsers.userId, body.userId.trim()));
+  return Response.json({ ok: true });
+}
