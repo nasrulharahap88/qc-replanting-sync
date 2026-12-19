@@ -40,6 +40,7 @@ export const staffUsers = sqliteTable("staff_users", {
   userId: text("user_id").primaryKey(),
   email: text("email").notNull().default(""),
   phone: text("phone").notNull().default(""),
+  reportRecipient: integer("report_recipient", { mode: "boolean" }).notNull().default(false),
   displayName: text("display_name").notNull().default(""),
   passwordHash: text("password_hash").notNull().default(""),
   role: text("role").notNull().default("inspector"),
