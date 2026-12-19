@@ -120,6 +120,13 @@ main[data-role="admin"] > div > section:last-of-type table td:nth-child(2) {
   display: none;
 }
 
+.print-report .sample-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .control {
   width: 100%;
   border: 1px solid #dbe6dd;
