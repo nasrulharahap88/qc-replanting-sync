@@ -130,3 +130,20 @@ export async function PATCH(request: Request) {
     return Response.json({ error: routeError(error) }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const userId = (await getAppUser(request))?.userId;
+    if (!userId) return Response.json({ error: "Login diperlukan." }, { status: 401 });
+    const [staff] = await getDb().select().from(staffUsers).where(eq(staffUsers.userId, userId)).limit(1);
+    if (!staff?.active || staff.role !== "admin") return Response.json({ error: "Hanya Admin yang dapat menghapus riwayat pemeriksaan." }, { status: 403 });
+    const body = (await request.json()) as { id?: string };
+    if (!body.id?.trim()) return Response.json({ error: "ID pemeriksaan wajib diisi." }, { status: 400 });
+    const db = getDb();
+    await db.delete(inspectionAnswers).where(eq(inspectionAnswers.inspectionId, body.id.trim()));
+    await db.delete(inspections).where(eq(inspections.id, body.id.trim()));
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ error: routeError(error) }, { status: 500 });
+  }
+}
