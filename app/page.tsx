@@ -697,6 +697,11 @@ function LoginScreen({ onLogin }: { onLogin: () => Promise<void> }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [showIntro, setShowIntro] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowIntro(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   async function login(event: React.FormEvent) {
     event.preventDefault();
     const response = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, password }) });
@@ -704,6 +709,7 @@ function LoginScreen({ onLogin }: { onLogin: () => Promise<void> }) {
     if (!response.ok) { setMessage(data.error || "Login gagal."); return; }
     await onLogin();
   }
+  if (showIntro) return <main className="login-splash grid min-h-screen place-items-center bg-[#f6f8f5] text-[#17352b]"><section className="text-center"><div className="splash-mark mx-auto grid h-24 w-24 place-items-center rounded-[30px] bg-[#0f6048] text-2xl font-black tracking-[0.12em] text-white">RAS</div><p className="splash-title mt-6 text-sm font-black uppercase tracking-[0.24em] text-[#0f6048]">QC REPLANTING</p><div className="splash-line mx-auto mt-5 h-1 w-20 rounded-full bg-[#bce7c8]" /></section></main>;
   return <main className="login-shell grid min-h-screen place-items-center bg-[#f6f8f5] px-4 py-10 text-[#17352b]"><section className="login-card w-full max-w-md rounded-[28px] border border-[#dbe6dd] bg-white p-7 shadow-[0_20px_50px_rgb(31_65_49/10%)]"><div className="text-center"><div className="login-logo mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#0f6048] text-white"><Leaf size={26} /></div><p className="login-kicker mt-5 text-xs font-extrabold uppercase tracking-[0.18em] text-[#71867a]">QC Replanting Sync</p><h1 className="login-title mt-2 text-2xl font-black">Login Aplikasi</h1><p className="login-subtitle mt-2 text-sm leading-6 text-[#72857b]">Gunakan User ID dan password sesuai peran Admin, Pemeriksa, atau Verifikator.</p></div><form onSubmit={login} className="login-form mt-6 grid gap-3"><input required value={username} onChange={(event) => setUsername(event.target.value)} className="control" placeholder="User ID" autoComplete="username" /><input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="control" placeholder="Password" autoComplete="current-password" /><button className="login-button rounded-xl bg-[#0f6048] px-4 py-3 font-extrabold text-white">Masuk</button></form>{message && <p className="mt-3 text-center text-sm font-semibold text-[#a6493b]">{message}</p>}<div className="login-roles mt-5 grid gap-2 rounded-2xl bg-[#f3f8f4] p-4 text-xs text-[#60786d]"><p><b>Admin:</b> mengatur petugas dan email report.</p><p><b>Pemeriksa:</b> mengisi pemeriksaan QC.</p><p><b>Verifikator:</b> mengesahkan Team RAS atau Manager LC.</p></div></section></main>;
 }
 
