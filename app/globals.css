@@ -110,6 +110,16 @@ main[data-role="inspector"] header .border-t nav > button:nth-child(3) {
   display: none;
 }
 
+/* Staff accounts no longer use email; external report contacts have their own section. */
+main[data-role="admin"] input[placeholder="Email"] {
+  display: none;
+}
+
+main[data-role="admin"] > div > section:last-of-type table th:nth-child(2),
+main[data-role="admin"] > div > section:last-of-type table td:nth-child(2) {
+  display: none;
+}
+
 .control {
   width: 100%;
   border: 1px solid #dbe6dd;
