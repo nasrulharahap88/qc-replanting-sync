@@ -37,12 +37,6 @@ export async function createSession(user: AppUser) {
 }
 
 export async function getAppUser(request: Request): Promise<AppUser | null> {
-  const trustedUserId = request.headers.get("oai-authenticated-user-id");
-  if (trustedUserId) {
-    const email = request.headers.get("oai-authenticated-user-email") ?? "";
-    const displayName = request.headers.get("oai-authenticated-user-full-name") ?? email;
-    return { userId: trustedUserId, email, displayName };
-  }
   const cookie = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`))?.[1];
   if (!cookie) return null;
   const [payload, signature] = cookie.split(".");
