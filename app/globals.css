@@ -101,6 +101,15 @@ button { cursor: pointer; }
 .print-report > section:first-of-type table th:nth-child(7),
 .print-report > section:first-of-type table td:nth-child(7) { width: 19%; }
 
+main[data-role="inspector"] aside nav > button:nth-child(1),
+main[data-role="inspector"] aside nav > button:nth-child(3),
+main[data-role="inspector"] header nav > button:nth-child(1),
+main[data-role="inspector"] header nav > button:nth-child(3),
+main[data-role="inspector"] header .border-t nav > button:nth-child(1),
+main[data-role="inspector"] header .border-t nav > button:nth-child(3) {
+  display: none;
+}
+
 .control {
   width: 100%;
   border: 1px solid #dbe6dd;
