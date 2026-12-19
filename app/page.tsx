@@ -572,7 +572,8 @@ function InspectionReport({ record, preview = false, onBack, onUpdated }: { reco
       return `${index + 1}. ${criterion.label}\n   Standar: ${criterion.standard}\n   Bobot: ${Math.round(criterion.weight * 100)}%\n   Hasil: ${result}\n   Nilai: ${itemScore.toFixed(1)}%\n   Tindak lanjut: ${followUp}`;
     }).join("\n\n");
     const body = `Dear Bapak ${firstName},\n\nPEMBERITAHUAN\nPemeriksaan dan verifikasi quality control replanting telah dilakukan.\n\nBerikut kami sampaikan hasil pemeriksaan quality control replanting.\n\nLAPORAN QUALITY CONTROL REPLANTING\nPemeriksaan: ${form?.label ?? record.type}\nPT/Kebun: ${record.pt || "—"} / ${record.kebun || "—"}\nAfdeling/Blok: ${record.afdeling || "—"} / ${record.blok || "—"}\nPemeriksa: ${record.inspector || "—"}\nTanggal pemeriksaan: ${formatDate(record.inspectionDate)}\n\nNILAI QC: ${Number(record.score).toFixed(1)}%\nKATEGORI: ${record.category}\n${record.decisionNote}\n\nHASIL PEMERIKSAAN\n${rows}\n\nCATATAN LAPANGAN\n${record.notes || "—"}\n\nVERIFIKASI\nTeam RAS: ${record.rasVerifier || "Belum diverifikasi"}${record.rasVerifiedAt ? ` · ${formatDate(record.rasVerifiedAt)}` : ""}\nManager LC: ${record.managerVerifier || "Belum diverifikasi"}${record.managerVerifiedAt ? ` · ${formatDate(record.managerVerifiedAt)}` : ""}\n\nDemikian kami sampaikan. Terima kasih.`;
-    setEmailPreview({ to: addresses, subject, body });
+    const cleanedBody = body.replace(/\nPEMBERITAHUAN\nPemeriksaan dan verifikasi quality control replanting telah dilakukan\.\n/, "\n");
+    setEmailPreview({ to: addresses, subject, body: cleanedBody });
   };
   const sendWhatsAppNotice = (role: "ras" | "manager") => {
     if (!isAdmin) { setMessage("Notice WhatsApp hanya tersedia untuk Admin."); return; }
