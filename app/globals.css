@@ -68,6 +68,11 @@ button { cursor: pointer; }
   letter-spacing: 0.02em;
 }
 
+/* WhatsApp verification notices are sent automatically after verification. */
+.print-report > .mt-4.flex.flex-wrap.gap-2 {
+  display: none !important;
+}
+
 .control {
   width: 100%;
   border: 1px solid #dbe6dd;
