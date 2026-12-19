@@ -168,6 +168,8 @@ main[data-role="admin"] > div > section:last-of-type table td:nth-child(2) {
 .login-shell::after { right: -8rem; bottom: -8rem; animation-delay: -3s; background: #e8f4df; }
 .login-card { position: relative; z-index: 1; animation: login-rise 650ms cubic-bezier(.2,.8,.2,1) both; }
 .login-logo { animation: login-pop 700ms 120ms cubic-bezier(.2,.9,.2,1) both; }
+.login-logo svg { display: none; }
+.login-logo::after { content: "RAS"; font-size: 1.05rem; font-weight: 900; letter-spacing: 0.08em; }
 .login-kicker { animation: login-fade 500ms 260ms ease both; font-size: 0; }
 .login-kicker::after { content: "QC REPLANTING"; font-size: 0.75rem; }
 .login-title { animation: login-fade 500ms 340ms ease both; }
