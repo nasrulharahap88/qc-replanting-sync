@@ -531,6 +531,7 @@ function InspectionReport({ record, preview = false, onBack, onUpdated }: { reco
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminEmails, setAdminEmails] = useState<string[]>([]);
   const [verifierPhones, setVerifierPhones] = useState({ ras: "", manager: "" });
+  const [adminPhone, setAdminPhone] = useState("");
   useEffect(() => {
     void fetch("/api/staff", { cache: "no-store" }).then(async (response) => {
       const data = (await response.json()) as { current?: StaffUser; staff?: StaffUser[] };
@@ -539,11 +540,21 @@ function InspectionReport({ record, preview = false, onBack, onUpdated }: { reco
       setAdminEmails(configuredRecipients);
       setEmail(configuredRecipients.join(", "));
       setVerifierPhones({ ras: data.staff?.find((item) => item.role === "ras")?.phone || "", manager: data.staff?.find((item) => item.role === "manager")?.phone || "" });
+      setAdminPhone(data.staff?.find((item) => item.role === "admin")?.phone || "");
     }).catch(() => setIsAdmin(false));
   }, []);
   if (!record) return <EmptyState onNew={onBack} />;
   const form = QC_FORMS[record.type as QcType];
   const answers = record.answers ?? [];
+  const notifyAdminOnWhatsApp = (role: "ras" | "manager", verifierName: string, inspection: InspectionRecord) => {
+    const rawPhone = adminPhone.replace(/[^0-9]/g, "");
+    const phone = rawPhone.startsWith("0") ? `62${rawPhone.slice(1)}` : rawPhone;
+    if (!phone) return false;
+    const label = role === "ras" ? "Team RAS" : "Manager LC";
+    const notice = `PEMBERITAHUAN VERIFIKASI QC REPLANTING\n\nPemeriksaan: ${form?.label ?? inspection.type}\nPT/Kebun: ${inspection.pt || "—"} / ${inspection.kebun || "—"}\nAfdeling/Blok: ${inspection.afdeling || "—"} / ${inspection.blok || "—"}\nPemeriksa: ${inspection.inspector || "—"}\nNilai QC: ${Number(inspection.score).toFixed(1)}%\nKategori: ${inspection.category}\n\n${label} (${verifierName}) telah menyelesaikan verifikasi.\nMohon dilakukan pengecekan laporan QC Replanting.`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(notice)}`, "_blank", "noopener,noreferrer");
+    return true;
+  };
   const verify = async (role: "ras" | "manager", name: string, signature: string) => {
     if (preview) { setMessage("Preview belum dapat diverifikasi. Simpan inspeksi terlebih dahulu."); return; }
     if (!name.trim() || !signature) { setMessage("Nama dan tanda tangan verifikator wajib diisi."); return; }
@@ -553,7 +564,8 @@ function InspectionReport({ record, preview = false, onBack, onUpdated }: { reco
     onUpdated(data.inspection);
     setRasSignature(role === "ras" ? "" : rasSignature);
     setManagerSignature(role === "manager" ? "" : managerSignature);
-    setMessage(`${role === "ras" ? "Team RAS" : "Manager LC"} berhasil memverifikasi.`);
+    const notified = notifyAdminOnWhatsApp(role, name.trim(), data.inspection);
+    setMessage(`${role === "ras" ? "Team RAS" : "Manager LC"} berhasil memverifikasi.${notified ? " WhatsApp Admin dibuka dengan notice." : " Nomor WhatsApp Admin belum diatur."}`);
   };
   const sendEmail = () => {
     if (!isAdmin) { setMessage("Fitur email report hanya tersedia untuk Admin."); return; }
