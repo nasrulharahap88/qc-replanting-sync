@@ -101,7 +101,13 @@ function scoreTone(score: number) {
 
 function formatDate(value?: string | null) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+  const date = new Date(value);
+  const dateText = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  if (value.includes("T")) {
+    const timeText = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date);
+    return `${dateText}, ${timeText}`;
+  }
+  return dateText;
 }
 
 function shortType(type: string) {
@@ -200,8 +206,17 @@ export default function Home() {
     void loadRecords();
     void Promise.resolve().then(() => loadStaff());
     const onOnline = () => void syncPending();
+    const previousTitle = document.title;
+    const onBeforePrint = () => { document.title = ""; };
+    const onAfterPrint = () => { document.title = previousTitle; };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
     // The functions intentionally run once on mount and are not event dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
