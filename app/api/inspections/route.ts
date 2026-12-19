@@ -110,9 +110,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = (await request.json()) as { id?: string; role?: "ras" | "manager"; verifierName?: string };
-    if (!body.id?.trim() || !body.role || !["ras", "manager"].includes(body.role) || !body.verifierName?.trim()) {
-      return Response.json({ error: "ID inspeksi, peran verifikator, dan nama wajib diisi." }, { status: 400 });
+    const body = (await request.json()) as { id?: string; role?: "ras" | "manager"; verifierName?: string; signature?: string };
+    if (!body.id?.trim() || !body.role || !["ras", "manager"].includes(body.role) || !body.verifierName?.trim() || !body.signature?.startsWith("data:image/")) {
+      return Response.json({ error: "ID inspeksi, peran, nama, dan tanda tangan wajib diisi." }, { status: 400 });
     }
     const userId = (await getAppUser(request))?.userId;
     if (!userId) return Response.json({ error: "Login ChatGPT diperlukan." }, { status: 401 });
@@ -120,8 +120,8 @@ export async function PATCH(request: Request) {
     if (!staff?.active || (staff.role !== "admin" && staff.role !== body.role)) return Response.json({ error: "Peran Anda tidak diizinkan melakukan verifikasi ini." }, { status: 403 });
     const now = new Date().toISOString();
     const values = body.role === "ras"
-      ? { rasVerifier: body.verifierName.trim(), rasVerifiedAt: now, updatedAt: now }
-      : { managerVerifier: body.verifierName.trim(), managerVerifiedAt: now, updatedAt: now };
+      ? { rasVerifier: body.verifierName.trim(), rasVerifiedAt: now, rasSignature: body.signature, updatedAt: now }
+      : { managerVerifier: body.verifierName.trim(), managerVerifiedAt: now, managerSignature: body.signature, updatedAt: now };
     const db = getDb();
     await db.update(inspections).set(values).where(eq(inspections.id, body.id.trim()));
     const [inspection] = await db.select().from(inspections).where(eq(inspections.id, body.id.trim())).limit(1);

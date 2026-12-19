@@ -23,8 +23,10 @@ export const inspections = sqliteTable("inspections", {
   updatedAt: text("updated_at").notNull(),
   rasVerifier: text("ras_verifier"),
   rasVerifiedAt: text("ras_verified_at"),
+  rasSignature: text("ras_signature"),
   managerVerifier: text("manager_verifier"),
   managerVerifiedAt: text("manager_verified_at"),
+  managerSignature: text("manager_signature"),
 });
 
 export const inspectionAnswers = sqliteTable("inspection_answers", {

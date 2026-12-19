@@ -43,6 +43,13 @@
       "when": 1797630754611,
       "tag": "0005_wealthy_roland_deschain",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797640379757,
+      "tag": "0006_fantastic_sentry",
+      "breakpoints": true
     }
   ]
 }

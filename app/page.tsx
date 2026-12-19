@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -51,8 +51,10 @@ type InspectionRecord = {
   longitude: number | null;
   rasVerifier?: string | null;
   rasVerifiedAt?: string | null;
+  rasSignature?: string | null;
   managerVerifier?: string | null;
   managerVerifiedAt?: string | null;
+  managerSignature?: string | null;
   answers?: Answer[];
   inspectionDate: string;
   activityDate?: string | null;
@@ -439,30 +441,96 @@ function StaffAccessNotice({ onLogin }: { onLogin: () => Promise<void> }) {
   return <section className="max-w-xl rounded-[24px] border border-[#f1d7a6] bg-[#fffaf0] p-6"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#a16d1d]">Login admin</p><h1 className="mt-1 text-2xl font-black text-[#6e4b17]">Masuk untuk mengatur petugas</h1><p className="mt-3 text-sm leading-6 text-[#7e6336]">Menu terlihat di Worker publik, tetapi penambahan dan perubahan petugas tetap hanya dapat dilakukan setelah login Admin.</p><form onSubmit={login} className="mt-5 grid gap-3 sm:grid-cols-2"><input required value={username} onChange={(event) => setUsername(event.target.value)} className="control" placeholder="Username admin" autoComplete="username" /><input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="control" placeholder="Password admin" autoComplete="current-password" /><button className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white sm:col-span-2">Login Admin</button></form>{message && <p className="mt-3 text-sm font-semibold text-[#7e6336]">{message}</p>}</section>;
 }
 
+function SignaturePad({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef(false);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    if (!value) return;
+    const image = new Image();
+    image.onload = () => context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.src = value;
+  }, [value]);
+  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return [0, 0];
+    const bounds = canvas.getBoundingClientRect();
+    return [(event.clientX - bounds.left) * (canvas.width / bounds.width), (event.clientY - bounds.top) * (canvas.height / bounds.height)];
+  };
+  const start = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const [x, y] = point(event);
+    drawingRef.current = true;
+    canvas.setPointerCapture(event.pointerId);
+    context.beginPath();
+    context.moveTo(x, y);
+  };
+  const draw = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const context = canvasRef.current?.getContext("2d");
+    if (!context) return;
+    const [x, y] = point(event);
+    context.lineWidth = 3;
+    context.lineCap = "round";
+    context.strokeStyle = "#17352b";
+    context.lineTo(x, y);
+    context.stroke();
+  };
+  const finish = () => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    onChange(canvasRef.current?.toDataURL("image/png") ?? "");
+  };
+  const clear = () => {
+    const canvas = canvasRef.current;
+    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    onChange("");
+  };
+  return <div><div className="flex items-center justify-between"><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">{label}</p><button type="button" onClick={clear} className="text-[10px] font-bold text-[#a6493b]">Hapus</button></div><canvas ref={canvasRef} width={640} height={160} onPointerDown={start} onPointerMove={draw} onPointerUp={finish} onPointerLeave={finish} className="mt-1 h-24 w-full touch-none rounded-xl border border-dashed border-[#a9c8b0] bg-white" /></div>;
+}
+
 function InspectionReport({ record, preview = false, onBack, onUpdated }: { record?: InspectionRecord; preview?: boolean; onBack: () => void; onUpdated: (record: InspectionRecord) => void }) {
   const [rasName, setRasName] = useState("");
   const [managerName, setManagerName] = useState("");
+  const [rasSignature, setRasSignature] = useState("");
+  const [managerSignature, setManagerSignature] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    void fetch("/api/staff", { cache: "no-store" }).then(async (response) => {
+      const data = (await response.json()) as { current?: StaffUser };
+      setIsAdmin(data.current?.role === "admin");
+    }).catch(() => setIsAdmin(false));
+  }, []);
   if (!record) return <EmptyState onNew={onBack} />;
   const form = QC_FORMS[record.type as QcType];
   const answers = record.answers ?? [];
-  const verify = async (role: "ras" | "manager", name: string) => {
+  const verify = async (role: "ras" | "manager", name: string, signature: string) => {
     if (preview) { setMessage("Preview belum dapat diverifikasi. Simpan inspeksi terlebih dahulu."); return; }
-    if (!name.trim()) { setMessage("Nama verifikator wajib diisi."); return; }
-    const response = await fetch("/api/inspections", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: record.id, role, verifierName: name }) });
+    if (!name.trim() || !signature) { setMessage("Nama dan tanda tangan verifikator wajib diisi."); return; }
+    const response = await fetch("/api/inspections", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: record.id, role, verifierName: name, signature }) });
     const data = (await response.json()) as { inspection?: InspectionRecord; error?: string };
     if (!response.ok || !data.inspection) { setMessage(data.error || "Verifikasi gagal."); return; }
     onUpdated(data.inspection);
+    setRasSignature(role === "ras" ? "" : rasSignature);
+    setManagerSignature(role === "manager" ? "" : managerSignature);
     setMessage(`${role === "ras" ? "Team RAS" : "Manager LC"} berhasil memverifikasi.`);
   };
   const sendEmail = () => {
+    if (!isAdmin) { setMessage("Fitur email report hanya tersedia untuk Admin."); return; }
     if (preview) { setMessage("Preview belum dapat dikirim. Simpan inspeksi terlebih dahulu."); return; }
     const subject = `Laporan QC Replanting - ${form?.label ?? record.type} - ${record.inspectionDate}`;
-    const body = `Laporan QC Replanting\nPemeriksaan: ${form?.label ?? record.type}\nPT/Kebun: ${record.pt} / ${record.kebun}\nAfdeling/Blok: ${record.afdeling} / ${record.blok}\nJalur: ${record.samplingPath}\nPokok sampel: ${record.samplePlant}\nNilai QC: ${Number(record.score).toFixed(1)}%\nKategori: ${record.category}\nTeam RAS: ${record.rasVerifier || "Belum diverifikasi"}\nManager LC: ${record.managerVerifier || "Belum diverifikasi"}`;
+    const body = `Laporan QC Replanting\nPemeriksaan: ${form?.label ?? record.type}\nPT/Kebun: ${record.pt} / ${record.kebun}\nAfdeling/Blok: ${record.afdeling} / ${record.blok}\nNilai QC: ${Number(record.score).toFixed(1)}%\nKategori: ${record.category}\nTeam RAS: ${record.rasVerifier || "Belum diverifikasi"}\nManager LC: ${record.managerVerifier || "Belum diverifikasi"}`;
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
-  return <section className="print-report space-y-6 print:text-black"><div className="flex flex-wrap items-end justify-between gap-3 print:hidden"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Report QC Replanting</p><h1 className="mt-1 text-3xl font-black">{form?.label ?? record.type}</h1></div><div className="flex gap-2"><button onClick={onBack} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-3 text-sm font-extrabold text-[#60786d]">Kembali</button><button onClick={() => window.print()} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white">Cetak report</button></div></div><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-6 shadow-[0_8px_22px_rgb(31_65_49/4%)]"><div className="flex items-center justify-between gap-5 border-b-2 border-[#17352b] pb-4"><div className="text-left"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[#60786d]">HPI Sustainable Palm Oil</p><h2 className="mt-1 text-xl font-black">LAPORAN QUALITY CONTROL REPLANTING</h2><p className="mt-1 text-xs text-[#60786d]">{form?.label ?? record.type} · Tanggal pemeriksaan: {formatDate(record.inspectionDate)}</p></div><img src="/hpi-logo.jpg" alt="HPI Sustainable Palm Oil" className="h-20 w-20 shrink-0 object-contain" /></div><div className="mt-5 grid gap-3 text-sm sm:grid-cols-3"><p><b>PT/Kebun:</b> {record.pt || "—"} / {record.kebun || "—"}</p><p><b>Afdeling/Blok:</b> {record.afdeling || "—"} / {record.blok || "—"}</p><p><b>Pemeriksa:</b> {record.inspector || "—"}</p></div><div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#edf7ef] p-4"><div><p className="text-xs font-bold uppercase tracking-[0.1em] text-[#60786d]">Nilai QC</p><p className="text-3xl font-black text-[#0f6048]">{Number(record.score).toFixed(1)}%</p></div><div><p className="text-xs font-bold uppercase tracking-[0.1em] text-[#60786d]">Kategori</p><p className="text-xl font-black text-[#0f6048]">{record.category}</p></div><p className="max-w-md text-sm font-semibold text-[#315447]">{record.decisionNote}</p></div><div className="mt-6 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-[#dbe6dd] text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#81958a]"><tr><th className="pb-3">No</th><th className="pb-3">Parameter</th><th className="pb-3">Standar</th><th className="pb-3">Bobot</th><th className="pb-3">Hasil</th><th className="pb-3">Nilai</th><th className="pb-3">Tindak lanjut</th></tr></thead><tbody>{form?.criteria.map((criterion, index) => { const answer = answers.find((item) => item.key === criterion.key); const itemScore = scoreForResult(record.type as QcType, criterion.key, answer?.result ?? "") ?? 0; return <tr key={criterion.key} className="border-b border-[#eef3ef] align-top"><td className="py-3">{index + 1}</td><td className="py-3 font-bold">{criterion.label}</td><td className="py-3">{criterion.standard}</td><td className="py-3">{Math.round(criterion.weight * 100)}%</td><td className="py-3">{answer?.result || "Belum diisi"}</td><td className="py-3 font-bold">{itemScore.toFixed(1)}%</td><td className="py-3">{itemScore >= 100 ? "Standar tercapai" : "Tindak lanjut dan pemeriksaan ulang"}</td></tr>; })}</tbody></table></div><div className="mt-6"><p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Grafik nilai per parameter</p><div className="mt-3 space-y-2">{form?.criteria.map((criterion) => { const answer = answers.find((item) => item.key === criterion.key); const itemScore = scoreForResult(record.type as QcType, criterion.key, answer?.result ?? "") ?? 0; return <div key={criterion.key} className="flex items-center gap-3 text-xs"><span className="w-40 truncate">{criterion.label}</span><div className="h-3 flex-1 rounded-full bg-[#edf1ed]"><div className="h-3 rounded-full bg-[#0f6048]" style={{ width: `${Math.max(0, Math.min(100, itemScore))}%` }} /></div><span className="w-14 text-right font-bold">{itemScore.toFixed(0)}%</span></div>; })}</div></div><div className="mt-5 rounded-xl border border-[#dbe6dd] bg-[#fbfdfb] p-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Catatan lapangan</p><p className="mt-1 whitespace-pre-wrap text-xs text-[#315447]">{record.notes || "—"}</p></div><div className="mt-8 grid gap-6 border-t border-[#dbe6dd] pt-6 text-center sm:grid-cols-2"><div><div className="mx-auto h-16 border-b border-[#60786d]" /><p className="mt-2 font-bold">{record.rasVerifier || "Team RAS"}</p><p className="text-xs text-[#60786d]">Verifikasi Team RAS{record.rasVerifiedAt ? ` · ${formatDate(record.rasVerifiedAt)}` : ""}</p></div><div><div className="mx-auto h-16 border-b border-[#60786d]" /><p className="mt-2 font-bold">{record.managerVerifier || "Manager LC"}</p><p className="text-xs text-[#60786d]">Verifikasi Manager LC{record.managerVerifiedAt ? ` · ${formatDate(record.managerVerifiedAt)}` : ""}</p></div></div></section><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 print:hidden"><h2 className="font-black">Verifikasi dan email</h2><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="flex gap-2"><input value={rasName} onChange={(event) => setRasName(event.target.value)} className="control" placeholder="Nama Team RAS" /><button onClick={() => void verify("ras", rasName)} className="rounded-xl bg-[#0f6048] px-3 text-xs font-extrabold text-white">Verifikasi</button></div><div className="flex gap-2"><input value={managerName} onChange={(event) => setManagerName(event.target.value)} className="control" placeholder="Nama Manager LC" /><button onClick={() => void verify("manager", managerName)} className="rounded-xl bg-[#0f6048] px-3 text-xs font-extrabold text-white">Verifikasi</button></div></div><div className="mt-4 flex flex-wrap gap-2"><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="control min-w-[260px] flex-1" placeholder="Email penerima report" /><button onClick={sendEmail} disabled={!email} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Buat email report</button></div>{message && <p className="mt-3 text-sm font-semibold text-[#315447]">{message}</p>}</section></section>;
+  return <section className="print-report space-y-6 print:text-black"><div className="flex flex-wrap items-end justify-between gap-3 print:hidden"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#71867a]">Report QC Replanting</p><h1 className="mt-1 text-3xl font-black">{form?.label ?? record.type}</h1></div><div className="flex gap-2"><button onClick={onBack} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-3 text-sm font-extrabold text-[#60786d]">Kembali</button><button onClick={() => window.print()} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white">Cetak report</button></div></div><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-6 shadow-[0_8px_22px_rgb(31_65_49/4%)]"><div className="flex items-center justify-between gap-5 border-b-2 border-[#17352b] pb-4"><div className="text-left"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[#60786d]">HPI Sustainable Palm Oil</p><h2 className="mt-1 text-xl font-black">LAPORAN QUALITY CONTROL REPLANTING</h2><p className="mt-1 text-xs text-[#60786d]">{form?.label ?? record.type} · Tanggal pemeriksaan: {formatDate(record.inspectionDate)}</p></div><img src="/hpi-logo.jpg" alt="HPI Sustainable Palm Oil" className="h-20 w-20 shrink-0 object-contain" /></div><div className="mt-5 grid gap-3 text-sm sm:grid-cols-3"><p><b>PT/Kebun:</b> {record.pt || "—"} / {record.kebun || "—"}</p><p><b>Afdeling/Blok:</b> {record.afdeling || "—"} / {record.blok || "—"}</p><p><b>Pemeriksa:</b> {record.inspector || "—"}</p></div><div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#edf7ef] p-4"><div><p className="text-xs font-bold uppercase tracking-[0.1em] text-[#60786d]">Nilai QC</p><p className="text-3xl font-black text-[#0f6048]">{Number(record.score).toFixed(1)}%</p></div><div><p className="text-xs font-bold uppercase tracking-[0.1em] text-[#60786d]">Kategori</p><p className="text-xl font-black text-[#0f6048]">{record.category}</p></div><p className="max-w-md text-sm font-semibold text-[#315447]">{record.decisionNote}</p></div><div className="mt-6 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-[#dbe6dd] text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#81958a]"><tr><th className="pb-3">No</th><th className="pb-3">Parameter</th><th className="pb-3">Standar</th><th className="pb-3">Bobot</th><th className="pb-3">Hasil</th><th className="pb-3">Nilai</th><th className="pb-3">Tindak lanjut</th></tr></thead><tbody>{form?.criteria.map((criterion, index) => { const answer = answers.find((item) => item.key === criterion.key); const itemScore = scoreForResult(record.type as QcType, criterion.key, answer?.result ?? "") ?? 0; return <tr key={criterion.key} className="border-b border-[#eef3ef] align-top"><td className="py-3">{index + 1}</td><td className="py-3 font-bold">{criterion.label}</td><td className="py-3">{criterion.standard}</td><td className="py-3">{Math.round(criterion.weight * 100)}%</td><td className="py-3">{answer?.result || "Belum diisi"}</td><td className="py-3 font-bold">{itemScore.toFixed(1)}%</td><td className="py-3">{itemScore >= 100 ? "Standar tercapai" : "Tindak lanjut dan pemeriksaan ulang"}</td></tr>; })}</tbody></table></div><div className="mt-6"><p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Grafik nilai per parameter</p><div className="mt-3 space-y-2">{form?.criteria.map((criterion) => { const answer = answers.find((item) => item.key === criterion.key); const itemScore = scoreForResult(record.type as QcType, criterion.key, answer?.result ?? "") ?? 0; return <div key={criterion.key} className="flex items-center gap-3 text-xs"><span className="w-40 truncate">{criterion.label}</span><div className="h-3 flex-1 rounded-full bg-[#edf1ed]"><div className="h-3 rounded-full bg-[#0f6048]" style={{ width: `${Math.max(0, Math.min(100, itemScore))}%` }} /></div><span className="w-14 text-right font-bold">{itemScore.toFixed(0)}%</span></div>; })}</div></div><div className="mt-5 rounded-xl border border-[#dbe6dd] bg-[#fbfdfb] p-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Catatan lapangan</p><p className="mt-1 whitespace-pre-wrap text-xs text-[#315447]">{record.notes || "—"}</p></div><div className="mt-8 grid gap-6 border-t border-[#dbe6dd] pt-6 text-center sm:grid-cols-2"><div><div className="mx-auto h-20 border-b border-[#60786d]">{record.rasSignature && <img src={record.rasSignature} alt="Tanda tangan Team RAS" className="mx-auto h-20 max-w-full object-contain" />}</div><p className="mt-2 font-bold">{record.rasVerifier || "Team RAS"}</p><p className="text-xs text-[#60786d]">Verifikasi Team RAS{record.rasVerifiedAt ? ` · ${formatDate(record.rasVerifiedAt)}` : ""}</p></div><div><div className="mx-auto h-20 border-b border-[#60786d]">{record.managerSignature && <img src={record.managerSignature} alt="Tanda tangan Manager LC" className="mx-auto h-20 max-w-full object-contain" />}</div><p className="mt-2 font-bold">{record.managerVerifier || "Manager LC"}</p><p className="text-xs text-[#60786d]">Verifikasi Manager LC{record.managerVerifiedAt ? ` · ${formatDate(record.managerVerifiedAt)}` : ""}</p></div></div></section><section className="rounded-[24px] border border-[#dbe6dd] bg-white p-5 print:hidden"><h2 className="font-black">Verifikasi Team RAS dan Manager LC</h2><p className="mt-1 text-xs text-[#81958a]">Bagian pengesahan berada di bawah laporan. Gambar tanda tangan sebelum menekan tombol verifikasi.</p><div className="mt-4 grid gap-5 lg:grid-cols-2"><div className="rounded-2xl border border-[#e4eee6] bg-[#fbfdfb] p-4"><input value={rasName} onChange={(event) => setRasName(event.target.value)} className="control" placeholder="Nama Team RAS" /><div className="mt-3"><SignaturePad label="Tanda tangan Team RAS" value={rasSignature} onChange={setRasSignature} /></div><button onClick={() => void verify("ras", rasName, rasSignature)} className="mt-3 w-full rounded-xl bg-[#0f6048] px-3 py-3 text-xs font-extrabold text-white">Verifikasi Team RAS</button></div><div className="rounded-2xl border border-[#e4eee6] bg-[#fbfdfb] p-4"><input value={managerName} onChange={(event) => setManagerName(event.target.value)} className="control" placeholder="Nama Manager LC" /><div className="mt-3"><SignaturePad label="Tanda tangan Manager LC" value={managerSignature} onChange={setManagerSignature} /></div><button onClick={() => void verify("manager", managerName, managerSignature)} className="mt-3 w-full rounded-xl bg-[#0f6048] px-3 py-3 text-xs font-extrabold text-white">Verifikasi Manager LC</button></div></div>{isAdmin && <div className="mt-5 flex flex-wrap gap-2"><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="control min-w-[260px] flex-1" placeholder="Email penerima report" /><button onClick={sendEmail} disabled={!email} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Buat email report (Admin)</button></div>}{!isAdmin && <p className="mt-4 text-xs font-semibold text-[#81958a]">Fitur email report hanya tersedia untuk Admin.</p>}{message && <p className="mt-3 text-sm font-semibold text-[#315447]">{message}</p>}</section></section>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
