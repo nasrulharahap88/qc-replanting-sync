@@ -161,6 +161,30 @@ main[data-role="admin"] > div > section:last-of-type table td:nth-child(2) {
 .control:focus { border-color: #72b687; box-shadow: 0 0 0 3px rgb(114 182 135 / 15%); }
 .control::placeholder { color: #a1b2a8; }
 
+.login-shell { overflow: hidden; position: relative; }
+.login-shell::before,
+.login-shell::after { content: ""; position: absolute; width: 22rem; height: 22rem; border-radius: 999px; background: #dff1e3; opacity: 0.7; filter: blur(2px); animation: login-float 8s ease-in-out infinite; }
+.login-shell::before { left: -8rem; top: -8rem; }
+.login-shell::after { right: -8rem; bottom: -8rem; animation-delay: -3s; background: #e8f4df; }
+.login-card { position: relative; z-index: 1; animation: login-rise 650ms cubic-bezier(.2,.8,.2,1) both; }
+.login-logo { animation: login-pop 700ms 120ms cubic-bezier(.2,.9,.2,1) both; }
+.login-kicker { animation: login-fade 500ms 260ms ease both; font-size: 0; }
+.login-kicker::after { content: "QC REPLANTING"; font-size: 0.75rem; }
+.login-title { animation: login-fade 500ms 340ms ease both; }
+.login-subtitle { animation: login-fade 500ms 420ms ease both; }
+.login-form { animation: login-fade 500ms 500ms ease both; }
+.login-form .control { transition: transform 180ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.login-form .control:focus { transform: translateY(-2px); }
+.login-button { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.login-button:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgb(15 96 72 / 20%); }
+.login-button:active { transform: translateY(0) scale(.98); }
+.login-roles { display: none; }
+@keyframes login-rise { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes login-pop { from { opacity: 0; transform: scale(.65) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes login-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes login-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 18px, 0); } }
+@media (prefers-reduced-motion: reduce) { .login-card, .login-logo, .login-kicker, .login-title, .login-subtitle, .login-form, .login-roles, .login-shell::before, .login-shell::after { animation: none; } }
+
 @page { size: A4; margin: 9mm; }
 @media print {
   body { background: #ffffff !important; font-size: 10px; }
