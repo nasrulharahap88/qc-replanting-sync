@@ -202,7 +202,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/staff", { cache: "no-store" });
       const data = (await response.json()) as { current?: StaffUser; staff?: StaffUser[] };
-      if (response.ok) { setViewer(data.current ?? null); setStaff(data.staff ?? []); if (data.current?.role === "inspector") { resetForm(); setMode("new"); } }
+      if (response.ok) { setViewer(data.current ?? null); setStaff(data.staff ?? []); if (data.current?.role === "inspector") { resetForm(); setMode("new"); } if (data.current?.role === "ras" || data.current?.role === "manager") setMode("records"); }
     } catch { /* The inspection dashboard remains usable without the optional staff panel. */ }
   }
 
@@ -414,13 +414,16 @@ function Records({ records, onNew, onReport }: { records: InspectionRecord[]; on
 }
 
 function InspectionDeletePanel({ records }: { records: InspectionRecord[] }) {
+  const [isAdmin, setIsAdmin] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => { void fetch("/api/staff", { cache: "no-store" }).then(async (response) => { if (response.ok) setIsAdmin(((await response.json()) as { current?: StaffUser }).current?.role === "admin"); }); }, []);
   async function removeInspection(record: InspectionRecord) {
     if (!window.confirm(`Hapus riwayat pemeriksaan ${shortType(record.type)} tanggal ${formatDate(record.inspectionDate)}?`)) return;
     const response = await fetch("/api/inspections", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: record.id }) });
     const data = (await response.json()) as { error?: string };
     setMessage(response.ok ? "Riwayat pemeriksaan berhasil dihapus. Refresh data untuk memperbarui daftar." : data.error || "Gagal menghapus riwayat pemeriksaan.");
   }
+  if (!isAdmin) return null;
   return <section className="rounded-[24px] border border-[#f1c4bd] bg-[#fff7f5] p-5"><h2 className="text-lg font-black text-[#8e4035]">Hapus riwayat pemeriksaan</h2><p className="mt-1 text-xs leading-5 text-[#9d5a50]">Khusus Admin. Pilih data yang sudah tidak diperlukan.</p><div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{records.map((record) => <div key={record.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#f1d7d2] bg-white px-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-bold text-[#315447]">{shortType(record.type)}</p><p className="truncate text-[11px] text-[#81958a]">{formatDate(record.inspectionDate)} · {record.inspector || "—"}</p></div><button onClick={() => void removeInspection(record)} className="shrink-0 rounded-lg bg-[#a6493b] px-2.5 py-1.5 text-[11px] font-extrabold text-white">Hapus</button></div>)}</div>{message && <p className="mt-3 text-sm font-semibold text-[#8e4035]">{message}</p>}</section>;
 }
 

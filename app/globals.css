@@ -110,6 +110,27 @@ main[data-role="inspector"] header .border-t nav > button:nth-child(3) {
   display: none;
 }
 
+main[data-role="ras"] aside nav > button:nth-child(1),
+main[data-role="ras"] aside nav > button:nth-child(2),
+main[data-role="manager"] aside nav > button:nth-child(1),
+main[data-role="manager"] aside nav > button:nth-child(2),
+main[data-role="ras"] header nav > button:nth-child(1),
+main[data-role="ras"] header nav > button:nth-child(2),
+main[data-role="manager"] header nav > button:nth-child(1),
+main[data-role="manager"] header nav > button:nth-child(2),
+main[data-role="ras"] header .border-t nav > button:nth-child(1),
+main[data-role="ras"] header .border-t nav > button:nth-child(2),
+main[data-role="manager"] header .border-t nav > button:nth-child(1),
+main[data-role="manager"] header .border-t nav > button:nth-child(2),
+main[data-role="inspector"] header nav > button:nth-child(4),
+main[data-role="inspector"] header .border-t nav > button:nth-child(4),
+main[data-role="ras"] header nav > button:nth-child(4),
+main[data-role="ras"] header .border-t nav > button:nth-child(4),
+main[data-role="manager"] header nav > button:nth-child(4),
+main[data-role="manager"] header .border-t nav > button:nth-child(4) {
+  display: none;
+}
+
 /* Staff accounts no longer use email; external report contacts have their own section. */
 main[data-role="admin"] input[placeholder="Email"] {
   display: none;
