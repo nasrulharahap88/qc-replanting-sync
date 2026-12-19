@@ -249,7 +249,6 @@ export default function Home() {
 
   useEffect(() => {
     void loadRecords();
-    void Promise.resolve().then(() => loadStaff());
     const onOnline = () => void syncPending();
     const previousTitle = document.title;
     const onBeforePrint = () => { document.title = ""; };
