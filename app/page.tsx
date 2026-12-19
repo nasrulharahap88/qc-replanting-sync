@@ -118,6 +118,46 @@ function shortType(type: string) {
   return QC_FORMS[type as QcType]?.shortLabel ?? type;
 }
 
+function blockKey(record: InspectionRecord) {
+  return [record.type, record.pt, record.kebun, record.afdeling, record.blok, record.inspectionDate].join("|");
+}
+
+function aggregateBlockRecord(source: InspectionRecord, records: InspectionRecord[]): InspectionRecord {
+  const form = QC_FORMS[source.type as QcType];
+  const group = records.filter((record) => blockKey(record) === blockKey(source));
+  if (!form || group.length <= 1) return source;
+  const answers = form.criteria.map((criterion) => {
+    const scores = group.map((record) => {
+      const answer = record.answers?.find((item) => item.key === criterion.key);
+      const selectedScore = scoreForResult(source.type as QcType, criterion.key, answer?.result ?? "");
+      const sampleCount = Math.max(0, answer?.sampleCount ?? 0);
+      const passCount = Math.min(sampleCount, Math.max(0, answer?.passCount ?? 0));
+      return selectedScore ?? (sampleCount ? (passCount / sampleCount) * 100 : 0);
+    });
+    const itemScore = scores.reduce((sum, value) => sum + value, 0) / Math.max(1, scores.length);
+    const options = resultOptionsForCriterion(source.type as QcType, criterion.key);
+    const optionIndex = Math.max(0, Math.min(options.length - 1, Math.round((100 - itemScore) / 100 * (options.length - 1))));
+    return { key: criterion.key, passCount: itemScore >= 100 ? 1 : 0, sampleCount: 1, result: options[optionIndex], followUp: itemScore >= 100 ? "Standar tercapai" : "Tindak lanjut dan pemeriksaan ulang" };
+  });
+  const score = form.criteria.reduce((sum, criterion) => {
+    const answer = answers.find((item) => item.key === criterion.key);
+    return sum + (scoreForResult(source.type as QcType, criterion.key, answer?.result ?? "") ?? 0) * criterion.weight;
+  }, 0);
+  const category = categoryForScore(score);
+  const notes = Array.from(new Set(group.map((record) => record.notes).filter(Boolean))).join("\n");
+  return { ...source, samplingPath: `${group.length} jalur/baris`, samplePlant: `${group.length} titik pemeriksaan`, score, category: category.label, decisionNote: category.note, notes, answers };
+}
+
+function aggregateBlockRecords(records: InspectionRecord[]) {
+  const seen = new Set<string>();
+  return records.filter((record) => {
+    const key = blockKey(record);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((record) => aggregateBlockRecord(record, records));
+}
+
 export default function Home() {
   const [mode, setMode] = useState<Mode>("dashboard");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -147,8 +187,9 @@ export default function Home() {
   const answerList = Object.values(answers);
   const score = calculateScore(selectedType, answerList);
   const category = categoryForScore(score);
-  const averageScore = records.length ? records.reduce((sum, record) => sum + Number(record.score || 0), 0) / records.length : 0;
-  const criticalCount = records.filter((record) => Number(record.score) < 85).length;
+  const blockRecords = aggregateBlockRecords(records);
+  const averageScore = blockRecords.length ? blockRecords.reduce((sum, record) => sum + Number(record.score || 0), 0) / blockRecords.length : 0;
+  const criticalCount = blockRecords.filter((record) => Number(record.score) < 85).length;
 
   async function syncPending() {
     const raw = window.localStorage.getItem(PENDING_KEY);
@@ -327,7 +368,7 @@ export default function Home() {
       </header>
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 sm:py-10">
         {notice && <div className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${notice.tone === "success" ? "border-[#b9dfc8] bg-[#effaf1] text-[#22643d]" : "border-[#f1c4bd] bg-[#fff4f1] text-[#9d4235]"}`}><span className="flex items-center gap-2">{notice.tone === "success" ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}{notice.text}</span><button onClick={() => setNotice(null)} aria-label="Tutup notifikasi"><X size={17} /></button></div>}
-        {reportId ? <InspectionReport record={records.find((record) => record.id === reportId)} onBack={() => setReportId(null)} onUpdated={(updated) => { setRecords((current) => current.map((record) => record.id === updated.id ? { ...record, ...updated } : record)); }} /> : reportPreview ? <InspectionReport record={reportPreview} preview onBack={() => setReportPreview(null)} onUpdated={() => undefined} /> : <>{mode === "dashboard" && <Dashboard records={records} averageScore={averageScore} criticalCount={criticalCount} onNew={() => openNew()} onType={openNew} />}{mode === "records" && <Records records={records} onNew={() => openNew()} onReport={(id) => setReportId(id)} />}{mode === "staff" && (viewer?.role === "admin" ? <StaffManagement staff={staff} onRefresh={loadStaff} /> : <StaffAccessNotice onLogin={loadStaff} />)}{mode === "new" && <InspectionFormView type={selectedType} form={form} setForm={setForm} answers={answers} activeForm={activeForm} score={score} category={category} updateAnswerResult={updateAnswerResult} changeSamplingPoint={changeSamplingPoint} captureLocation={captureLocation} locationMessage={locationMessage} onType={(type) => resetForm(type)} onCancel={() => setMode("dashboard")} onSubmit={submitInspection} onPreview={previewReport} />}</>}
+        {reportId ? <InspectionReport record={records.find((record) => record.id === reportId)} allRecords={records} onBack={() => setReportId(null)} onUpdated={(updated) => { setRecords((current) => current.map((record) => record.id === updated.id ? { ...record, ...updated } : record)); }} /> : reportPreview ? <InspectionReport record={reportPreview} allRecords={[]} preview onBack={() => setReportPreview(null)} onUpdated={() => undefined} /> : <>{mode === "dashboard" && <Dashboard records={blockRecords} averageScore={averageScore} criticalCount={criticalCount} onNew={() => openNew()} onType={openNew} />}{mode === "records" && <Records records={blockRecords} onNew={() => openNew()} onReport={(id) => setReportId(id)} />}{mode === "staff" && (viewer?.role === "admin" ? <StaffManagement staff={staff} onRefresh={loadStaff} /> : <StaffAccessNotice onLogin={loadStaff} />)}{mode === "new" && <InspectionFormView type={selectedType} form={form} setForm={setForm} answers={answers} activeForm={activeForm} score={score} category={category} updateAnswerResult={updateAnswerResult} changeSamplingPoint={changeSamplingPoint} captureLocation={captureLocation} locationMessage={locationMessage} onType={(type) => resetForm(type)} onCancel={() => setMode("dashboard")} onSubmit={submitInspection} onPreview={previewReport} />}</>}
       </div>
     </main>
   );
@@ -717,7 +758,7 @@ function SignaturePad({ label, value, onChange }: { label: string; value: string
   return <div><div className="flex items-center justify-between"><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">{label}</p><button type="button" onClick={clear} className="text-[10px] font-bold text-[#a6493b]">Hapus</button></div><canvas ref={canvasRef} width={640} height={160} onPointerDown={start} onPointerMove={draw} onPointerUp={finish} onPointerLeave={finish} className="mt-1 h-24 w-full touch-none rounded-xl border border-dashed border-[#a9c8b0] bg-white" /></div>;
 }
 
-function InspectionReport({ record, preview = false, onBack, onUpdated }: { record?: InspectionRecord; preview?: boolean; onBack: () => void; onUpdated: (record: InspectionRecord) => void }) {
+function InspectionReport({ record: sourceRecord, allRecords, preview = false, onBack, onUpdated }: { record?: InspectionRecord; allRecords: InspectionRecord[]; preview?: boolean; onBack: () => void; onUpdated: (record: InspectionRecord) => void }) {
   const [rasName, setRasName] = useState("");
   const [managerName, setManagerName] = useState("");
   const [rasSignature, setRasSignature] = useState("");
@@ -749,8 +790,9 @@ function InspectionReport({ record, preview = false, onBack, onUpdated }: { reco
       }
     }).catch(() => setIsAdmin(false));
   }, []);
-  if (!record) return <EmptyState onNew={onBack} />;
-  const form = QC_FORMS[record.type as QcType];
+  if (!sourceRecord) return <EmptyState onNew={onBack} />;
+  const record = preview ? sourceRecord : aggregateBlockRecord(sourceRecord, allRecords);
+  const form = QC_FORMS[sourceRecord.type as QcType];
   const answers = record.answers ?? [];
   const notifyAdminOnWhatsApp = (role: "ras" | "manager", verifierName: string, inspection: InspectionRecord) => {
     const label = role === "ras" ? "Team RAS" : "Manager LC";
