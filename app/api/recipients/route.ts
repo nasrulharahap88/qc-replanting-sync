@@ -32,3 +32,11 @@ export async function PATCH(request: Request) {
   await getDb().update(reportRecipients).set({ ...(body.displayName === undefined ? {} : { displayName: body.displayName.trim() }), ...(body.email === undefined ? {} : { email: body.email.trim() }), ...(body.active === undefined ? {} : { active: body.active }), updatedAt: new Date().toISOString() }).where(eq(reportRecipients.id, body.id));
   return Response.json({ ok: true });
 }
+
+export async function DELETE(request: Request) {
+  if (!(await adminUser(request))) return Response.json({ error: "Hanya admin yang dapat menghapus penerima report." }, { status: 403 });
+  const body = (await request.json()) as { id?: number };
+  if (!body.id) return Response.json({ error: "ID penerima wajib diisi." }, { status: 400 });
+  await getDb().delete(reportRecipients).where(eq(reportRecipients.id, body.id));
+  return Response.json({ ok: true });
+}
