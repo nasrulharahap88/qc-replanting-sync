@@ -680,12 +680,44 @@ function EmailPreview({ preview, onClose }: { preview: { to: string; subject: st
   return <div className="fixed inset-0 z-[60] grid place-items-center bg-[#17352b]/45 p-4"><section className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-[24px] bg-white shadow-[0_24px_70px_rgb(23_53_43/25%)]"><div className="flex items-center justify-between border-b border-[#dbe6dd] px-5 py-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#71867a]">Preview email report</p><h2 className="mt-1 text-xl font-black">Sebelum dikirim</h2></div><button onClick={onClose} className="rounded-xl border border-[#dbe6dd] px-3 py-2 text-sm font-extrabold text-[#60786d]">Tutup</button></div><div className="space-y-3 overflow-y-auto p-5"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Penerima</p><p className="mt-1 rounded-xl bg-[#f3f8f4] px-3 py-2 text-sm text-[#315447]">{preview.to}</p></div><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Subjek</p><p className="mt-1 rounded-xl bg-[#f3f8f4] px-3 py-2 text-sm font-bold text-[#315447]">{preview.subject}</p></div><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Isi email</p><textarea readOnly value={preview.body} className="mt-1 min-h-[360px] w-full resize-y rounded-xl border border-[#dbe6dd] bg-[#fbfdfb] p-3 text-sm leading-6 text-[#315447]" /></div></div><div className="flex justify-end gap-2 border-t border-[#dbe6dd] px-5 py-4"><button onClick={onClose} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-3 text-sm font-extrabold text-[#60786d]">Kembali edit</button><button onClick={openEmail} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white">Buka aplikasi email</button></div></section></div>;
 }
 
-function EmailPreviewTable({ preview, onClose, onOpenEmail }: { preview: { to: string; subject: string; body: string }; onClose: () => void; onOpenEmail: () => void }) {
+function EmailPreviewTable({ preview, onClose, onOpenEmail: originalOnOpenEmail }: { preview: { to: string; subject: string; body: string }; onClose: () => void; onOpenEmail: () => void }) {
   const [beforeResults, resultsAndAfter] = preview.body.split("\nHASIL PEMERIKSAAN\n");
   const [tableText, afterTable] = (resultsAndAfter || "").split("\n\nCATATAN LAPANGAN\n");
   const lines = (tableText || "").split("\n").filter(Boolean);
   const columns = (lines[0] || "").split("|").map((item) => item.trim());
   const rows = lines.slice(2).map((line) => line.split("|").map((item) => item.trim()));
+  const downloadTableJpeg = () => {
+    const canvas = document.createElement("canvas");
+    const cellWidths = [60, 270, 270, 90, 170, 110, 300];
+    const rowHeight = 58;
+    canvas.width = cellWidths.reduce((total, width) => total + width, 0) + 40;
+    canvas.height = 90 + (rows.length + 1) * rowHeight + 40;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#0f6048";
+    context.font = "700 24px Arial";
+    context.fillText("HASIL PEMERIKSAAN QC REPLANTING", 20, 38);
+    const drawRow = (cells: string[], y: number, header = false) => {
+      let x = 20;
+      context.fillStyle = header ? "#edf7ef" : "#ffffff";
+      context.fillRect(x, y, canvas.width - 40, rowHeight);
+      cells.forEach((cell, index) => {
+        const width = cellWidths[index] ?? 200;
+        context.strokeStyle = "#dbe6dd";
+        context.strokeRect(x, y, width, rowHeight);
+        context.fillStyle = header ? "#315447" : "#17352b";
+        context.font = `${header ? "700" : "400"} 16px Arial`;
+        context.fillText(cell.slice(0, 42), x + 10, y + 34);
+        x += width;
+      });
+    };
+    drawRow(columns, 60, true);
+    rows.forEach((row, index) => drawRow(row, 60 + (index + 1) * rowHeight));
+    canvas.toBlob((blob) => { if (!blob) return; const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "hasil-pemeriksaan-qc-replanting.jpg"; link.click(); URL.revokeObjectURL(url); }, "image/jpeg", 0.92);
+  };
+  const onOpenEmail = () => { downloadTableJpeg(); originalOnOpenEmail(); };
   return <div className="fixed inset-0 z-[60] grid place-items-center bg-[#17352b]/45 p-4"><section className="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-[24px] bg-white shadow-[0_24px_70px_rgb(23_53_43/25%)]"><div className="flex items-center justify-between border-b border-[#dbe6dd] px-5 py-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#71867a]">Preview email report</p><h2 className="mt-1 text-xl font-black">Sebelum dikirim</h2></div><button onClick={onClose} className="rounded-xl border border-[#dbe6dd] px-3 py-2 text-sm font-extrabold text-[#60786d]">Tutup</button></div><div className="max-h-[calc(92vh-142px)] space-y-5 overflow-y-auto p-5"><div className="grid gap-3 sm:grid-cols-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Penerima</p><p className="mt-1 rounded-xl bg-[#f3f8f4] px-3 py-2 text-sm text-[#315447]">{preview.to}</p></div><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Subjek</p><p className="mt-1 rounded-xl bg-[#f3f8f4] px-3 py-2 text-sm font-bold text-[#315447]">{preview.subject}</p></div></div><pre className="whitespace-pre-wrap rounded-xl bg-[#fbfdfb] p-4 text-sm leading-6 text-[#315447]">{beforeResults}</pre><div><p className="mb-2 text-xs font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Hasil pemeriksaan</p><div className="overflow-x-auto rounded-xl border border-[#dbe6dd]"><table className="w-full min-w-[980px] border-collapse text-left text-xs"><thead className="bg-[#edf7ef] text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#315447]"><tr>{columns.map((column) => <th key={column} className="border-b border-[#dbe6dd] px-3 py-3">{column}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={`${row[0] || "row"}-${index}`} className="border-b border-[#eef3ef] last:border-0"><td className="px-3 py-3 font-bold text-[#0f6048]">{row[0]}</td>{row.slice(1).map((cell, cellIndex) => <td key={`${index}-${cellIndex}`} className="px-3 py-3 text-[#315447]">{cell}</td>)}</tr>)}</tbody></table></div></div><pre className="whitespace-pre-wrap rounded-xl bg-[#fbfdfb] p-4 text-sm leading-6 text-[#315447]">{afterTable || ""}</pre></div><div className="flex justify-end gap-2 border-t border-[#dbe6dd] px-5 py-4"><button onClick={onClose} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-3 text-sm font-extrabold text-[#60786d]">Kembali edit</button><button onClick={onOpenEmail} className="rounded-xl bg-[#0f6048] px-4 py-3 text-sm font-extrabold text-white">Buka aplikasi email</button></div></section></div>;
 }
 
