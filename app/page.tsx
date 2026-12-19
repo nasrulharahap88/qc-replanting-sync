@@ -433,12 +433,15 @@ function InspectionFormViewBase({ type, form, setForm, answers, activeForm, scor
 }
 
 function InspectionFormView(props: Parameters<typeof InspectionFormViewBase>[0]) {
-  function nextSamplePlant() {
-    const currentIndex = samplePlantOptions.indexOf(props.form.samplePlant);
-    const next = currentIndex < 0 ? samplePlantOptions[0] : samplePlantOptions[Math.min(currentIndex + 1, samplePlantOptions.length - 1)];
-    props.setForm((current) => ({ ...current, samplePlant: next }));
+  const currentSampleIndex = samplePlantOptions.indexOf(props.form.samplePlant);
+  function moveSample(direction: -1 | 1) {
+    const index = currentSampleIndex < 0 ? 0 : Math.max(0, Math.min(samplePlantOptions.length - 1, currentSampleIndex + direction));
+    props.setForm((current) => ({ ...current, samplePlant: samplePlantOptions[index] }));
   }
-  return <div className="relative"><InspectionFormViewBase {...props} /><div className="fixed bottom-5 right-5 z-40 print:hidden"><button type="button" onClick={nextSamplePlant} className="rounded-2xl bg-[#0f6048] px-5 py-3 text-sm font-extrabold text-white shadow-[0_12px_28px_rgb(15_96_72/24%)]">Next pokok sampel</button></div></div>;
+  function nextSamplePlant() {
+    moveSample(1);
+  }
+  return <div className="relative"><div className="sticky top-4 z-20 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#dbe6dd] bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur print:hidden"><p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#71867a]">Hasil sampling · Pokok {props.form.samplePlant || "—"}</p><div className="flex gap-2"><button type="button" onClick={() => moveSample(-1)} disabled={currentSampleIndex <= 0} className="rounded-xl border border-[#dbe6dd] bg-white px-4 py-2 text-xs font-extrabold text-[#60786d] disabled:cursor-not-allowed disabled:opacity-40">Prev</button><button type="button" onClick={nextSamplePlant} disabled={currentSampleIndex >= samplePlantOptions.length - 1} className="rounded-xl bg-[#0f6048] px-4 py-2 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">Next</button></div></div><InspectionFormViewBase {...props} /></div>;
 }
 
 function StaffManagement({ staff, onRefresh }: { staff: StaffUser[]; onRefresh: () => Promise<void> }) {
