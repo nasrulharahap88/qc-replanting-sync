@@ -1,0 +1,1 @@
+ALTER TABLE `staff_users` ADD `phone` text DEFAULT '' NOT NULL;

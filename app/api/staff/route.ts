@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { staffUsers } from "../../../db/schema";
-import { getAppUser } from "../../../lib/app-auth";
+import { getAppUser, hashPassword } from "../../../lib/app-auth";
 
 type Role = "admin" | "inspector" | "ras" | "manager";
 const roles: Role[] = ["admin", "inspector", "ras", "manager"];
@@ -25,24 +25,26 @@ export async function GET(request: Request) {
   const staff = await currentStaff(request);
   if (!staff) return Response.json({ error: "Login ChatGPT diperlukan." }, { status: 401 });
   const list = staff.role === "admin" ? await getDb().select().from(staffUsers).orderBy(asc(staffUsers.displayName)) : [];
-  return Response.json({ current: staff, staff: list });
+  const safe = (item: typeof staff) => { const { passwordHash: _passwordHash, ...publicStaff } = item; return publicStaff; };
+  return Response.json({ current: safe(staff), staff: list.map(safe) });
 }
 
 export async function POST(request: Request) {
   const current = await currentStaff(request);
   if (!current || current.role !== "admin") return Response.json({ error: "Hanya admin yang dapat mengatur petugas." }, { status: 403 });
-  const body = (await request.json()) as { userId?: string; email?: string; displayName?: string; role?: Role };
-  if (!body.userId?.trim() || !body.displayName?.trim() || !body.role || !roles.includes(body.role)) return Response.json({ error: "User ID, nama, dan peran yang valid wajib diisi." }, { status: 400 });
+  const body = (await request.json()) as { userId?: string; email?: string; phone?: string; displayName?: string; password?: string; role?: Role };
+  if (!body.userId?.trim() || !body.displayName?.trim() || !body.password || body.password.length < 6 || !body.role || !roles.includes(body.role)) return Response.json({ error: "User ID, nama, password minimal 6 karakter, dan peran wajib diisi." }, { status: 400 });
   const now = new Date().toISOString();
-  await getDb().insert(staffUsers).values({ userId: body.userId.trim(), email: body.email?.trim() ?? "", displayName: body.displayName.trim(), role: body.role, active: true, createdAt: now, updatedAt: now });
+  await getDb().insert(staffUsers).values({ userId: body.userId.trim(), email: body.email?.trim() ?? "", phone: body.phone?.trim() ?? "", displayName: body.displayName.trim(), passwordHash: await hashPassword(body.password), role: body.role, active: true, createdAt: now, updatedAt: now });
   return Response.json({ ok: true });
 }
 
 export async function PATCH(request: Request) {
   const current = await currentStaff(request);
   if (!current || current.role !== "admin") return Response.json({ error: "Hanya admin yang dapat mengatur petugas." }, { status: 403 });
-  const body = (await request.json()) as { userId?: string; role?: Role; active?: boolean };
+  const body = (await request.json()) as { userId?: string; role?: Role; active?: boolean; password?: string; phone?: string };
   if (!body.userId?.trim() || (body.role !== undefined && !roles.includes(body.role))) return Response.json({ error: "User ID dan peran yang valid wajib diisi." }, { status: 400 });
-  await getDb().update(staffUsers).set({ ...(body.role ? { role: body.role } : {}), ...(body.active === undefined ? {} : { active: body.active }), updatedAt: new Date().toISOString() }).where(eq(staffUsers.userId, body.userId.trim()));
+  if (body.password !== undefined && body.password.length < 6) return Response.json({ error: "Password minimal 6 karakter." }, { status: 400 });
+  await getDb().update(staffUsers).set({ ...(body.role ? { role: body.role } : {}), ...(body.active === undefined ? {} : { active: body.active }), ...(body.password ? { passwordHash: await hashPassword(body.password) } : {}), ...(body.phone === undefined ? {} : { phone: body.phone.trim() }), updatedAt: new Date().toISOString() }).where(eq(staffUsers.userId, body.userId.trim()));
   return Response.json({ ok: true });
 }

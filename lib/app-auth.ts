@@ -5,6 +5,11 @@ const encoder = new TextEncoder();
 
 export type AppUser = { userId: string; email: string; displayName: string };
 
+export async function hashPassword(password: string) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(password));
+  return toBase64(new Uint8Array(digest));
+}
+
 function secret() {
   return env.APP_AUTH_SECRET || "development-only-change-me";
 }

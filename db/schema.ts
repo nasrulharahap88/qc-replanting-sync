@@ -39,7 +39,9 @@ export const inspectionAnswers = sqliteTable("inspection_answers", {
 export const staffUsers = sqliteTable("staff_users", {
   userId: text("user_id").primaryKey(),
   email: text("email").notNull().default(""),
+  phone: text("phone").notNull().default(""),
   displayName: text("display_name").notNull().default(""),
+  passwordHash: text("password_hash").notNull().default(""),
   role: text("role").notNull().default("inspector"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull(),

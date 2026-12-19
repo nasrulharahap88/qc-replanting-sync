@@ -50,6 +50,20 @@
       "when": 1797640379757,
       "tag": "0006_fantastic_sentry",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797641175920,
+      "tag": "0007_wide_famine",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797641578241,
+      "tag": "0008_luxuriant_switch",
+      "breakpoints": true
     }
   ]
 }
