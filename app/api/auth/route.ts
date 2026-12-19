@@ -20,3 +20,7 @@ export async function POST(request: Request) {
   }
   return new Response(JSON.stringify({ ok: true, user }), { headers: { "content-type": "application/json", "set-cookie": sessionCookie(await createSession(user)) } });
 }
+
+export async function DELETE() {
+  return new Response(null, { status: 204, headers: { "set-cookie": "qc_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" } });
+}
