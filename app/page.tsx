@@ -145,7 +145,7 @@ function aggregateBlockRecord(source: InspectionRecord, records: InspectionRecor
   }, 0);
   const category = categoryForScore(score);
   const notes = Array.from(new Set(group.map((record) => record.notes).filter(Boolean))).join("\n");
-  return { ...source, samplingPath: `${group.length} jalur/baris`, samplePlant: `${group.length} titik pemeriksaan`, score, category: category.label, decisionNote: category.note, notes, answers };
+  return { ...source, samplingPath: `${group.length} jalur/baris · ${group.length} pokok sampel`, samplePlant: `${group.length} pokok sampel`, score, category: category.label, decisionNote: `${category.note} Jumlah pokok sampel diperiksa dalam blok: ${group.length}.`, notes, answers };
 }
 
 function aggregateBlockRecords(records: InspectionRecord[]) {
