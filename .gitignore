@@ -35,6 +35,12 @@ yarn-error.log*
 /.wrangler/
 /.sites-runtime/
 
+# Android local build state
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+
 # Workspace scaffolding and publication archives
 /.agents/
 /.codex/
